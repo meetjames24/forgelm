@@ -71,6 +71,10 @@ def execute_job(job_id: str) -> dict[str, object]:
             from lab.specializer import run_specializer_job
 
             result = run_specializer_job(job_id)
+        elif job_type == "synthesize_dataset":
+            from lab.synthesizer import run_synthesis_job
+
+            result = run_synthesis_job(job_id)
         else:
             append_job_log(job_id, f"Completed no-op skeleton job ({job_type})")
             result = {"ok": True}

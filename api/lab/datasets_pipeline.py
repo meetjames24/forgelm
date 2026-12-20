@@ -52,6 +52,14 @@ DATASET_CATEGORY_QUERIES: dict[str, list[str]] = {
     "uncensored_creative": ["dolphin", "uncensored", "roleplay", "creative-writing"],
     "pretrain_text": ["fineweb-edu", "TinyStories", "cosmopedia", "wikitext"],
     "science_medical": ["medical-o1", "PubMedQA", "sciq", "medmcqa"],
+    "psychology_strategy": [
+        "psychology",
+        "persuasion",
+        "negotiation",
+        "counseling",
+        "persona",
+        "social-intelligence",
+    ],
 }
 
 FORMAT_PLAIN_ENGLISH: dict[str, str] = {
@@ -974,6 +982,7 @@ def import_hf_dataset(
     target_format: Optional[str] = None,
     tokenizer_id: str = "HuggingFaceTB/SmolLM2-135M",
     val_ratio: float = 0.1,
+    filter_keywords: Optional[list[str]] = None,
 ) -> Dataset:
     """Import up to `max_rows` from ANY Hugging Face dataset (accepts URL or org/repo).
 
@@ -1004,13 +1013,16 @@ def import_hf_dataset(
                 resolved_subset = meta["recommended_config"]
                 resolved_split = meta["recommended_split"]
 
+    kw_terms = [k.strip().lower() for k in (filter_keywords or []) if str(k).strip()]
+    scan_cap = max_rows * 6 if kw_terms else max_rows
+
     # Fast Path 1: Hugging Face Datasets Server paginated `/rows` endpoint
     raw_rows: list[Any] = []
     try:
         offset = 0
         cfg_param = resolved_subset or "default"
-        while len(raw_rows) < max_rows:
-            batch_len = min(100, max_rows - len(raw_rows))
+        while len(raw_rows) < max_rows and offset < scan_cap:
+            batch_len = min(100, scan_cap - offset)
             resp = httpx.get(
                 "https://datasets-server.huggingface.co/rows",
                 params={
@@ -1033,7 +1045,15 @@ def import_hf_dataset(
             ]
             if not chunk:
                 break
-            raw_rows.extend(chunk)
+            if kw_terms:
+                for row_cand in chunk:
+                    blob = json.dumps(row_cand, ensure_ascii=False).lower()
+                    if any(kw in blob for kw in kw_terms):
+                        raw_rows.append(row_cand)
+                        if len(raw_rows) >= max_rows:
+                            break
+            else:
+                raw_rows.extend(chunk[: max_rows - len(raw_rows)])
             if len(chunk) < batch_len:
                 break
             offset += len(chunk)
@@ -1090,9 +1110,10 @@ print(json.dumps(rows, default=str))
             raise RuntimeError(f"No rows returned from HF dataset {clean_repo}")
         raw_rows = json.loads(lines[-1])
 
+    kw_tag = f" [filtered: {', '.join(kw_terms[:3])}]" if kw_terms else ""
     label_suffix = f"{resolved_subset}/{resolved_split}" if resolved_subset and resolved_subset != "default" else resolved_split
     return _ingest_raw_records(
-        name=f"{clean_repo} ({label_suffix})",
+        name=f"{clean_repo} ({label_suffix}){kw_tag}",
         source_type="hf",
         source_ref=clean_repo,
         raw_rows=raw_rows,

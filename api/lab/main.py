@@ -280,6 +280,8 @@ def api_live_activity(session: Session = Depends(get_session)) -> dict[str, Any]
             human = f"Running benchmark {j.name} ({j.status})"
         elif j.job_type == "quantize":
             human = f"Quantizing {j.name} ({meta.get('quant_format', '')})"
+        elif j.job_type == "synthesize_dataset":
+            human = meta.get("stage_label") or f"{j.name} ({j.current_step}/{j.total_steps})"
         else:
             human = f"{j.name} ({j.status})"
         summaries.append(
@@ -396,6 +398,7 @@ class DatasetHfImportRequest(BaseModel):
     target_format: Optional[str] = None
     tokenizer_id: str = "HuggingFaceTB/SmolLM2-135M"
     val_ratio: float = 0.1
+    filter_keywords: Optional[list[str]] = None
 
 
 @app.post("/api/datasets/import-hf")
@@ -411,6 +414,7 @@ def api_import_hf_dataset(payload: DatasetHfImportRequest) -> Dataset:
             target_format=payload.target_format,
             tokenizer_id=payload.tokenizer_id,
             val_ratio=payload.val_ratio,
+            filter_keywords=payload.filter_keywords,
         )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -494,6 +498,77 @@ def api_override_contamination(dataset_id: str, payload: DatasetOverrideRequest)
         return set_contamination_override(dataset_id=dataset_id, override=payload.override)
     except Exception as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+class SpecialistSynthesisRequest(BaseModel):
+    name: str = "Behavioral Analyst & Strategist"
+    teacher_id: Optional[str] = None
+    target_format: str = "chatml"
+    num_examples: int = 24
+    count: int = 2
+    persona: str = ""
+    lenses: str = ""
+    response_structure: str = ""
+    anti_patterns: str = ""
+    domains: list[str] = []
+    source_notes: str = ""
+    source_dataset_id: Optional[str] = None
+
+
+class DatasetBlendRequest(BaseModel):
+    specialist_dataset_id: str
+    anchor_dataset_id: str
+    specialist_ratio: float = 0.8
+    max_total_rows: int = 300
+    target_format: str = "chatml"
+    name: Optional[str] = None
+
+
+@app.get("/api/datasets/blueprints")
+def api_dataset_blueprints() -> dict[str, Any]:
+    from lab.synthesizer import SPECIALIST_BLUEPRINTS, discover_teacher_engines
+
+    return {
+        "blueprints": SPECIALIST_BLUEPRINTS,
+        "teachers": discover_teacher_engines(),
+    }
+
+
+@app.post("/api/datasets/synthesize/preview")
+def api_preview_specialist_dataset(payload: SpecialistSynthesisRequest) -> dict[str, Any]:
+    from lab.synthesizer import preview_specialist_synthesis
+
+    try:
+        return preview_specialist_synthesis(payload.model_dump())
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/datasets/synthesize")
+def api_synthesize_specialist_dataset(payload: SpecialistSynthesisRequest) -> Job:
+    from lab.synthesizer import enqueue_synthesis_job
+
+    try:
+        return enqueue_synthesis_job(payload.model_dump())
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/datasets/blend")
+def api_blend_datasets(payload: DatasetBlendRequest) -> Dataset:
+    from lab.synthesizer import blend_specialist_and_anchor_datasets
+
+    try:
+        return blend_specialist_and_anchor_datasets(
+            specialist_dataset_id=payload.specialist_dataset_id,
+            anchor_dataset_id=payload.anchor_dataset_id,
+            specialist_ratio=payload.specialist_ratio,
+            max_total_rows=payload.max_total_rows,
+            target_format=payload.target_format,
+            name=payload.name,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/api/datasets/{dataset_id}")

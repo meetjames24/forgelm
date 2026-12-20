@@ -150,7 +150,9 @@ export function formatDatasetDisplay(ds: {
   source_type?: string | null;
 }): CleanDatasetDisplay {
   const rawName = String(ds?.name || "Dataset").trim();
-  const splitMatch = rawName.match(/\(([^)]+)\)\s*$/);
+  const splitMatch = rawName.match(
+    /\((train|train_sft|train_prefs|test|validation|valid|dev|main|default(?:\/train)?)\)\s*$/i
+  );
   const split = splitMatch ? splitMatch[1] : "train";
   const stripped = splitMatch ? rawName.slice(0, splitMatch.index).trim() : rawName;
 
@@ -182,10 +184,17 @@ export function formatDatasetDisplay(ds: {
   }
 
   const rawRef = String(ds?.source_ref || "");
-  const cleanSource =
-    rawRef.startsWith("/") || rawRef.includes(".runtime")
-      ? "Local Workspace Bundle"
-      : rawRef || (ds?.source_type === "local" ? "Local Files" : "Hugging Face");
+  let cleanSource = rawRef;
+  if (rawRef.startsWith("synthesized:")) {
+    const teacherName = rawRef.replace(/^synthesized:(?:lmstudio:|mlx:|openai:|builtin:)?/i, "");
+    cleanSource = `Teacher: ${teacherName}`;
+  } else if (rawRef.startsWith("blend:")) {
+    cleanSource = "Blended Specialist + Anchor Mix";
+  } else if (rawRef.startsWith("/") || rawRef.includes(".runtime")) {
+    cleanSource = "Local Workspace Bundle";
+  } else if (!rawRef) {
+    cleanSource = ds?.source_type === "local" ? "Local Files" : "Hugging Face";
+  }
 
   return {
     title: stripped,
