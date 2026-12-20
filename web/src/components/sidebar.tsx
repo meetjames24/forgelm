@@ -7,36 +7,55 @@ import {
   Activity,
   BarChart3,
   Boxes,
-  Cpu,
   Database,
-  FileCode2,
+  Moon,
   PackageOpen,
   Settings,
-  Swords,
+  Sliders,
+  Sparkles,
+  Sun,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
 
-const WORKFLOW_NAV = [
-  { href: "/models", label: "Models", sub: "Browse & Pull Weights", icon: Boxes },
-  { href: "/datasets", label: "Datasets", sub: "Import & Preview Data", icon: Database },
-  { href: "/recipes", label: "Recipes", sub: "Configure Training", icon: FileCode2 },
-  { href: "/jobs", label: "Jobs", sub: "Live Training & History", icon: Activity },
+const AUTOPILOT_NAV = [
+  {
+    href: "/specialize",
+    label: "Specialize",
+    sub: "Guided Autopilot & Auditor",
+    icon: Sparkles,
+  },
 ];
 
-const VERIFY_SHIP_NAV = [
-  { href: "/evals", label: "Scorecards & Evals", sub: "Saved Scores & Readiness", icon: BarChart3 },
-  { href: "/arena", label: "Chat Test (Arena)", sub: "Blind A/B Human Test", icon: Swords },
-  { href: "/exports", label: "Distribution Pipeline", sub: "Build, Package & Publish", icon: PackageOpen },
-];
-
-const SYSTEM_NAV = [
-  { href: "/settings", label: "Setup & Connections", sub: "Keys, Guide & Budget", icon: Settings },
+const FOUNDRY_NAV = [
+  { href: "/models", label: "1. Models", sub: "Local & Hugging Face", icon: Boxes },
+  { href: "/datasets", label: "2. Datasets", sub: "Import & Data Hygiene", icon: Database },
+  { href: "/recipes", label: "3. Train", sub: "Recipes & Live Runs", icon: Sliders },
+  { href: "/evals", label: "4. Scorecards", sub: "Benchmarks & Arena", icon: BarChart3 },
+  { href: "/exports", label: "5. Distribute", sub: "GGUF, LM Studio & HF", icon: PackageOpen },
 ];
 
 export function Sidebar() {
   const pathname = usePathname();
   const [status, setStatus] = useState<any>(null);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+
+  useEffect(() => {
+    const saved = (typeof window !== "undefined" && localStorage.getItem("forgelm-theme")) as
+      | "light"
+      | "dark"
+      | null;
+    const initial = saved === "dark" ? "dark" : "light";
+    setTheme(initial);
+    document.documentElement.classList.toggle("dark", initial === "dark");
+  }, []);
+
+  const toggleTheme = () => {
+    const next = theme === "light" ? "dark" : "light";
+    setTheme(next);
+    localStorage.setItem("forgelm-theme", next);
+    document.documentElement.classList.toggle("dark", next === "dark");
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -57,55 +76,49 @@ export function Sidebar() {
   }, []);
 
   const servicesUp = status
-    ? Object.values(status.services || {}).filter((s: any) => s.status === "up")
-        .length
+    ? Object.values(status.services || {}).filter((s: any) => s.status === "up").length
     : 0;
-  const servicesTotal = status
-    ? Object.keys(status.services || {}).length
-    : 6;
+  const servicesTotal = status ? Object.keys(status.services || {}).length : 6;
 
-  const renderGroup = (title: string, items: typeof WORKFLOW_NAV) => (
-    <div className="space-y-1">
-      <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">
-        {title}
-      </div>
-      {items.map((item) => {
-        const Icon = item.icon;
-        const active =
-          pathname === item.href ||
-          (pathname === "/" && item.href === "/models") ||
-          (item.href !== "/" && pathname?.startsWith(item.href));
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
+  const isNavActive = (href: string) => {
+    if (pathname === href) return true;
+    if (href === "/recipes" && pathname?.startsWith("/jobs")) return true;
+    if (href === "/evals" && pathname?.startsWith("/arena")) return true;
+    return href !== "/" && Boolean(pathname?.startsWith(href));
+  };
+
+  const renderLink = (item: (typeof FOUNDRY_NAV)[number]) => {
+    const Icon = item.icon;
+    const active = isNavActive(item.href);
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        className={cn(
+          "flex items-center gap-3 rounded-lg px-3.5 py-2.5 transition-all",
+          active
+            ? "bg-primary text-primary-foreground shadow-sm"
+            : "text-foreground/85 hover:bg-accent hover:text-foreground"
+        )}
+      >
+        <Icon className="h-4 w-4 shrink-0" />
+        <div className="min-w-0">
+          <div className="text-sm font-semibold leading-tight">{item.label}</div>
+          <div
             className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2 transition-colors",
-              active
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              "text-xs truncate",
+              active ? "text-primary-foreground/85" : "text-muted-foreground"
             )}
           >
-            <Icon className="h-4 w-4 shrink-0" />
-            <div className="min-w-0">
-              <div className="text-xs font-semibold leading-tight">{item.label}</div>
-              <div
-                className={cn(
-                  "text-[10px] truncate",
-                  active ? "text-primary-foreground/80" : "text-muted-foreground"
-                )}
-              >
-                {item.sub}
-              </div>
-            </div>
-          </Link>
-        );
-      })}
-    </div>
-  );
+            {item.sub}
+          </div>
+        </div>
+      </Link>
+    );
+  };
 
   return (
-    <aside className="flex h-screen w-64 shrink-0 flex-col border-r border-border bg-card/60 backdrop-blur">
+    <aside className="flex h-screen w-64 shrink-0 flex-col border-r border-border bg-card">
       <div className="flex items-center gap-3 border-b border-border px-5 py-4">
         <img
           src="/logo-mark.png"
@@ -114,53 +127,87 @@ export function Sidebar() {
         />
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className="text-sm font-extrabold tracking-tight text-foreground">
+            <span className="text-base font-extrabold tracking-tight text-foreground">
               ForgeLM
             </span>
-            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-emerald-300">
+            <span className="rounded border border-emerald-600/35 bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800 dark:text-emerald-200">
               OSS
             </span>
           </div>
-          <div className="text-[11px] text-muted-foreground truncate">
-            Open-Source AI Model Foundry
+          <div className="text-xs text-muted-foreground truncate">
+            AI Model Foundry
           </div>
         </div>
       </div>
 
-      <nav className="flex-1 space-y-3 overflow-y-auto p-3">
-        {renderGroup("Build & Train", WORKFLOW_NAV)}
-        {renderGroup("Test, Compile & Publish", VERIFY_SHIP_NAV)}
-        {renderGroup("System", SYSTEM_NAV)}
+      <nav className="flex-1 space-y-5 overflow-y-auto p-3.5">
+        <div className="space-y-1">
+          <div className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            Quick Start
+          </div>
+          {AUTOPILOT_NAV.map(renderLink)}
+        </div>
+
+        <div className="space-y-1">
+          <div className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            Manual Foundry
+          </div>
+          {FOUNDRY_NAV.map(renderLink)}
+        </div>
       </nav>
 
-      <div className="space-y-1.5 border-t border-border p-4 text-xs">
-        <div className="flex items-center justify-between">
-          <span className="text-muted-foreground">Local Services</span>
+      <div className="space-y-2.5 border-t border-border p-3.5">
+        <div className="flex items-center gap-1.5">
+          <Link
+            href="/settings"
+            className={cn(
+              "flex flex-1 items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors",
+              pathname?.startsWith("/settings")
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-background text-foreground hover:bg-accent"
+            )}
+          >
+            <Settings className="h-3.5 w-3.5" />
+            Setup &amp; Keys
+          </Link>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={theme === "light" ? "Switch to High-Contrast Dark" : "Switch to Daylight Light"}
+            className="flex items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-2 text-xs font-semibold text-foreground hover:bg-accent"
+          >
+            {theme === "light" ? (
+              <>
+                <Moon className="h-3.5 w-3.5" /> Dark
+              </>
+            ) : (
+              <>
+                <Sun className="h-3.5 w-3.5" /> Light
+              </>
+            )}
+          </button>
+        </div>
+
+        <Link
+          href="/jobs"
+          className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2 text-xs hover:bg-accent"
+        >
+          <span className="flex items-center gap-1.5 font-medium text-muted-foreground">
+            <Activity className="h-3.5 w-3.5 text-primary" />
+            Services
+          </span>
           <span
             className={cn(
-              "font-semibold",
-              status?.ok ? "text-emerald-400" : "text-amber-400"
+              "font-bold",
+              status?.ok
+                ? "text-emerald-700 dark:text-emerald-300"
+                : "text-amber-700 dark:text-amber-300"
             )}
           >
             {servicesUp}/{servicesTotal} Ready
           </span>
-        </div>
-        {status?.hardware && (
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span>M1 RAM / Free Disk</span>
-            <span>
-              {status.hardware.ram_total_gb}G · {status.hardware.free_disk_gb}G
-            </span>
-          </div>
-        )}
-        {status?.budget && (
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span>Cloud Budget Left</span>
-            <span className="text-emerald-300">
-              ${status.budget.remaining_usd.toFixed(2)}
-            </span>
-          </div>
-        )}
+        </Link>
       </div>
     </aside>
   );

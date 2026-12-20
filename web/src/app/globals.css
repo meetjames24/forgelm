@@ -3,25 +3,47 @@
 @tailwind utilities;
 
 @layer base {
+  /* Default: Crisp Daylight High-Contrast Studio (WCAG AAA legibility) */
   :root {
-    --background: 240 10% 4.5%;
-    --foreground: 0 0% 98%;
-    --card: 240 10% 7%;
-    --card-foreground: 0 0% 98%;
-    --primary: 162 72% 46%;
-    --primary-foreground: 240 10% 5%;
-    --secondary: 240 5% 15%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 5% 14%;
-    --muted-foreground: 240 5% 65%;
-    --accent: 240 5% 16%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 5% 17%;
-    --input: 240 5% 17%;
-    --ring: 162 72% 46%;
-    --radius: 0.6rem;
+    --background: 214 32% 96%;
+    --foreground: 222 47% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 10%;
+    --primary: 161 92% 27%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 214 28% 90%;
+    --secondary-foreground: 222 47% 12%;
+    --muted: 214 28% 92%;
+    --muted-foreground: 215 25% 32%;
+    --accent: 214 32% 88%;
+    --accent-foreground: 222 47% 10%;
+    --destructive: 0 76% 44%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 214 26% 78%;
+    --input: 214 28% 70%;
+    --ring: 161 92% 27%;
+    --radius: 0.65rem;
+  }
+
+  /* High-Contrast Slate Dark Studio (distinct card elevation & bright borders) */
+  .dark {
+    --background: 222 45% 7%;
+    --foreground: 210 40% 98%;
+    --card: 220 36% 13%;
+    --card-foreground: 210 40% 98%;
+    --primary: 158 76% 46%;
+    --primary-foreground: 222 47% 7%;
+    --secondary: 217 30% 21%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217 30% 19%;
+    --muted-foreground: 214 26% 77%;
+    --accent: 217 30% 23%;
+    --accent-foreground: 210 40% 98%;
+    --destructive: 0 74% 56%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 217 26% 30%;
+    --input: 217 28% 34%;
+    --ring: 158 76% 46%;
   }
 }
 
@@ -30,6 +52,9 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background text-foreground antialiased text-[14px] leading-relaxed;
+  }
+  select {
+    @apply text-foreground bg-card border-input;
   }
 }

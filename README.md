@@ -38,6 +38,11 @@ Training and shipping a specialized open-weight model today usually means duct-t
 
 ## Visual Product Tour
 
+### 0. Guided Model Specializer Autopilot & Independent Auditor
+Point ForgeLM at your dataset and plain-English goal: it audits train/validation splits for group-level entity leakage, locks skew-safe metrics (`Macro-F1` over misleading raw accuracy), heals schema issues, tests **Automated Prompt Optimization (APO)** before LoRA weight updates, and verifies real held-out gains via a decoupled **Independent Auditor Agent** (with one-click toggle between **Crisp Daylight Light** and **High-Contrast Dark** themes).
+
+![ForgeLM Guided Model Specializer Autopilot](docs/assets/screenshots/00-specializer-autopilot.png)
+
 ### 1. Persistent Model Scorecards, Readiness Matrix & Industry Baselines
 Every benchmark run merges permanently onto each model's profile so you can see at a glance which checkpoints work, how they compare to their parent base model and published industry baselines, and which builds are certified to ship.
 

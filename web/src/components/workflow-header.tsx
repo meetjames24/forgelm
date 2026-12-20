@@ -5,10 +5,6 @@ import Link from "next/link";
 import { ArrowRight, AlertCircle, Loader2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 
-/**
- * Slim live-activity banner: renders ONLY when a background job is actively running
- * or awaiting confirmation, so tabs are never cluttered by a repeated global stepper.
- */
 export function WorkflowHeader() {
   const [activity, setActivity] = useState<any>(null);
 
@@ -41,18 +37,18 @@ export function WorkflowHeader() {
   }
 
   if (runningJobs.length > 0) {
+    const rawProg = runningJobs[0].progress || 0.04;
+    const pct = rawProg <= 1 ? Math.round(rawProg * 100) : Math.min(Math.round(rawProg), 100);
     return (
-      <div className="mb-5 rounded-xl border border-primary/50 bg-primary/10 px-4 py-2.5 shadow-sm">
+      <div className="mb-6 rounded-xl border-2 border-primary/50 bg-card p-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 text-xs">
+          <div className="flex items-center gap-2.5 text-sm">
             <Loader2 className="h-4 w-4 animate-spin text-primary shrink-0" />
             <div>
-              <span className="font-bold uppercase tracking-wider text-primary mr-2">
-                Running in Background:
-              </span>
+              <span className="font-bold text-primary mr-2">Active Task:</span>
               <span className="font-medium text-foreground">{runningJobs[0].human}</span>
               {runningJobs.length > 1 && (
-                <span className="ml-2 text-muted-foreground">
+                <span className="ml-2 text-xs text-muted-foreground">
                   (+{runningJobs.length - 1} queued)
                 </span>
               )}
@@ -60,17 +56,15 @@ export function WorkflowHeader() {
           </div>
           <Link
             href="/jobs"
-            className="inline-flex items-center gap-1 rounded-md bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-95"
           >
-            View Live Progress <ArrowRight className="h-3 w-3" />
+            Open Live Monitor <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
-        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+        <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-secondary">
           <div
             className="h-full bg-primary transition-all duration-500"
-            style={{
-              width: `${Math.max(Math.round((runningJobs[0].progress || 0.04) * 100), 4)}%`,
-            }}
+            style={{ width: `${Math.max(pct, 4)}%` }}
           />
         </div>
       </div>
@@ -78,15 +72,15 @@ export function WorkflowHeader() {
   }
 
   return (
-    <div className="mb-5 flex items-center justify-between rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
+    <div className="mb-6 flex items-center justify-between rounded-xl border border-amber-600/40 bg-amber-500/15 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
       <div className="flex items-center gap-2">
-        <AlertCircle className="h-4 w-4 text-amber-400 shrink-0" />
-        <span>
-          {confirmJobs.length} staged cloud GPU job is paused awaiting your budget confirmation ($0.00 spent).
+        <AlertCircle className="h-4 w-4 shrink-0" />
+        <span className="font-medium">
+          {confirmJobs.length} staged cloud GPU run is awaiting your budget approval ($0.00 spent).
         </span>
       </div>
-      <Link href="/jobs" className="font-semibold underline hover:text-white">
-        Review or Cancel →
+      <Link href="/jobs" className="font-bold underline">
+        Review →
       </Link>
     </div>
   );

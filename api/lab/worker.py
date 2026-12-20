@@ -67,6 +67,10 @@ def execute_job(job_id: str) -> dict[str, object]:
             from lab.surgery import run_surgery_job
 
             result = run_surgery_job(job_id)
+        elif job_type == "specialize":
+            from lab.specializer import run_specializer_job
+
+            result = run_specializer_job(job_id)
         else:
             append_job_log(job_id, f"Completed no-op skeleton job ({job_type})")
             result = {"ok": True}

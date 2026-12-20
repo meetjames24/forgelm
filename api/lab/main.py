@@ -1257,3 +1257,90 @@ def openai_chat_completions(payload: OpenAiChatRequest) -> dict[str, Any]:
         ],
         "usage": {"latency_ms": gen["latency_ms"]},
     }
+
+
+# --- Model Specializer Autopilot, Schema Doctor, APO Prompt Baseline & Independent Auditor ---
+
+
+class SpecializerAnalyzeRequest(BaseModel):
+    dataset_id: str
+    goal: str = ""
+    base_version_id: Optional[str] = None
+
+
+@app.post("/api/specializer/analyze")
+def api_specializer_analyze(payload: SpecializerAnalyzeRequest) -> dict[str, Any]:
+    from lab.specializer import inspect_dataset_for_specialization
+
+    try:
+        return inspect_dataset_for_specialization(
+            dataset_id=payload.dataset_id,
+            goal=payload.goal,
+            base_version_id=payload.base_version_id,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+class SpecializerHealRequest(BaseModel):
+    dataset_id: str
+    label_mapping: Optional[dict[str, str]] = None
+    max_context_tokens: int = 4096
+    balance_minority: bool = False
+
+
+@app.post("/api/specializer/heal-dataset")
+def api_specializer_heal(payload: SpecializerHealRequest) -> Dataset:
+    from lab.specializer import heal_dataset_schema
+
+    try:
+        return heal_dataset_schema(
+            dataset_id=payload.dataset_id,
+            label_mapping=payload.label_mapping,
+            max_context_tokens=payload.max_context_tokens,
+            balance_minority=payload.balance_minority,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+class SpecializerApoRequest(BaseModel):
+    version_id: str
+    dataset_id: str
+    goal: str = ""
+    max_eval_samples: int = 10
+
+
+@app.post("/api/specializer/apo")
+def api_specializer_apo(payload: SpecializerApoRequest) -> dict[str, Any]:
+    from lab.specializer import run_apo_baseline
+
+    try:
+        return run_apo_baseline(
+            version_id=payload.version_id,
+            dataset_id=payload.dataset_id,
+            goal=payload.goal,
+            max_eval_samples=payload.max_eval_samples,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+class SpecializerRunRequest(BaseModel):
+    dataset_id: str
+    base_version_id: str
+    goal: str = ""
+    run_sft: bool = True
+    auto_heal: bool = False
+    sft_steps: int = 25
+    max_eval_samples: int = 10
+
+
+@app.post("/api/specializer/run")
+def api_specializer_run(payload: SpecializerRunRequest) -> Job:
+    from lab.specializer import enqueue_specializer_job
+
+    try:
+        return enqueue_specializer_job(**payload.model_dump())
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

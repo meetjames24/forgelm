@@ -582,6 +582,7 @@ def build_model_scorecards(
             },
             "compiled_builds": child_quants,
             "distribution_channels": channels,
+            "specializer_audit": exp.get("specializer_audit"),
             "exports": {
                 "lmstudio": exp.get("lmstudio"),
                 "ollama": exp.get("ollama"),

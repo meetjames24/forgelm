@@ -38,7 +38,7 @@ function MiniLineChart({
     .map((d) => ({ x: Number(d.step || 0), y: Number(d[field]) }));
   if (pts.length === 0) {
     return (
-      <div className="rounded-lg border border-border bg-zinc-950/60 p-3 text-xs text-muted-foreground">
+      <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
         {label}: waiting for first step...
       </div>
     );
@@ -59,7 +59,7 @@ function MiniLineChart({
   const latest = pts[pts.length - 1].y;
 
   return (
-    <div className="rounded-lg border border-border bg-zinc-950/60 p-3">
+    <div className="rounded-lg border border-border bg-muted/40 p-3">
       <div className="flex items-center justify-between text-xs mb-1">
         <span className="text-muted-foreground">{label}</span>
         <span className="font-mono font-semibold">{latest}</span>
@@ -164,7 +164,8 @@ export default function JobsPage() {
   const filteredJobs = useMemo(() => {
     return jobs.filter((j) => {
       if (jobFilter === "all") return true;
-      if (jobFilter === "train") return j.job_type === "train" || j.job_type === "cloud_smoke";
+      if (jobFilter === "train")
+        return j.job_type === "train" || j.job_type === "specialize" || j.job_type === "cloud_smoke";
       if (jobFilter === "surgery") return j.job_type === "quantize" || j.job_type === "merge";
       return j.job_type === jobFilter;
     });
@@ -316,8 +317,8 @@ export default function JobsPage() {
                     <CardDescription className="flex flex-wrap items-center gap-2 mt-1">
                       <span>Engine: {selected.engine}</span>
                       <span>· Hardware: {selected.compute_target}</span>
-                      {selected.parent_version_id && (
-                        <span className="inline-flex items-center gap-1 text-emerald-300">
+                      { selected.parent_version_id && (
+                        <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-medium">
                           <GitBranch className="h-3 w-3" /> Fine-tuned from base ({selected.parent_version_id})
                         </span>
                       )}
@@ -349,9 +350,9 @@ export default function JobsPage() {
               <CardContent className="space-y-4">
                 {/* CRYSTAL-CLEAR POST-TRAINING "WHAT TO DO NEXT" GUIDE */}
                 {selected.status === "completed" && selected.output_version_id && (
-                  <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 space-y-3 text-xs">
-                    <div className="flex items-center gap-2 text-sm font-bold text-emerald-300">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                  <div className="rounded-xl border border-emerald-600/40 bg-emerald-500/10 p-4 space-y-3 text-xs">
+                    <div className="flex items-center gap-2 text-sm font-bold text-emerald-800 dark:text-emerald-200">
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
                       Model Ready! Here Is How to Test, Benchmark &amp; Use It:
                     </div>
 
@@ -376,7 +377,7 @@ export default function JobsPage() {
                         </Button>
                       </div>
                       {quickReply && (
-                        <div className="rounded border border-border bg-zinc-950 p-2.5 text-zinc-200 whitespace-pre-wrap">
+                        <div className="rounded border border-border bg-muted/50 p-2.5 text-foreground whitespace-pre-wrap">
                           {quickReply}
                         </div>
                       )}
@@ -456,9 +457,9 @@ export default function JobsPage() {
                 )}
 
                 {selected.status === "awaiting_confirm" && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-600/40 bg-amber-500/15 p-3 text-xs text-amber-950 dark:text-amber-100">
                     <div className="flex items-center gap-2">
-                      <ShieldAlert className="h-4 w-4 text-amber-400" />
+                      <ShieldAlert className="h-4 w-4 shrink-0" />
                       <span>
                         Staged Cloud GPU Job ($0 spent so far): <strong>{selected.gpu_type}</strong> · Est{" "}
                         <strong>{selected.estimated_hours?.toFixed(2)}h</strong> · Est{" "}
@@ -522,7 +523,7 @@ export default function JobsPage() {
                   <div className="text-xs font-medium text-muted-foreground mb-1">
                     Console Log
                   </div>
-                  <pre className="max-h-64 overflow-y-auto rounded-lg border border-border bg-zinc-950 p-3 font-mono text-[11px] text-zinc-300 whitespace-pre-wrap">
+                  <pre className="max-h-64 overflow-y-auto rounded-lg border border-border bg-muted/50 p-3 font-mono text-xs text-foreground whitespace-pre-wrap">
                     {logs || "Waiting for log output..."}
                   </pre>
                 </div>

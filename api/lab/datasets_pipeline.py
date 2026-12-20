@@ -487,6 +487,184 @@ def _check_contamination(texts: list[str], threshold: float) -> tuple[float, boo
     return max_overlap, blocked, report
 
 
+GROUP_ID_KEYS = (
+    "patient_id",
+    "subject_id",
+    "doc_id",
+    "document_id",
+    "abstract_id",
+    "pmid",
+    "claim_id",
+    "article_id",
+    "user_id",
+    "author_id",
+    "thread_id",
+    "conversation_id",
+    "case_id",
+    "trial_id",
+    "group_id",
+    "source_id",
+)
+
+
+def _extract_entity_group_key(raw_row: dict[str, Any], formatted_row: dict[str, Any], idx: int) -> tuple[str, str]:
+    """Detect entity/patient/document group key so related rows never straddle train & val splits."""
+    low_map = {str(k).lower().strip(): v for k, v in raw_row.items()}
+    for gk in GROUP_ID_KEYS:
+        val = low_map.get(gk)
+        if val is not None and str(val).strip() != "":
+            return f"col:{gk}:{str(val).strip()}", f"column:{gk}"
+
+    # Fallback: 12-token passage stem fingerprint (groups multiple questions/claims sharing the same passage)
+    candidate_txt = ""
+    if isinstance(formatted_row.get("input"), str) and len(formatted_row["input"].strip()) >= 40:
+        candidate_txt = formatted_row["input"]
+    elif isinstance(formatted_row.get("instruction"), str) and len(formatted_row["instruction"].strip()) >= 60:
+        candidate_txt = formatted_row["instruction"]
+    elif isinstance(formatted_row.get("messages"), list):
+        for m in formatted_row["messages"]:
+            if isinstance(m, dict) and m.get("role") == "user" and len(str(m.get("content", ""))) >= 60:
+                candidate_txt = str(m["content"])
+                break
+    toks = normalize_tokens(candidate_txt)
+    if len(toks) >= 12:
+        stem = " ".join(toks[:12])
+        return f"stem:{hashlib.md5(stem.encode('utf-8')).hexdigest()[:12]}", "document_stem"
+    return f"row:{idx}", "row_unique"
+
+
+def _extract_row_target_label(formatted_row: dict[str, Any]) -> str:
+    if isinstance(formatted_row.get("output"), str):
+        return formatted_row["output"].strip()
+    if isinstance(formatted_row.get("ground_truth"), str):
+        return formatted_row["ground_truth"].strip()
+    if isinstance(formatted_row.get("chosen"), str):
+        return formatted_row["chosen"].strip()
+    if isinstance(formatted_row.get("messages"), list):
+        for m in reversed(formatted_row["messages"]):
+            if isinstance(m, dict) and m.get("role") == "assistant":
+                return str(m.get("content", "")).strip()
+    if isinstance(formatted_row.get("conversations"), list):
+        for m in reversed(formatted_row["conversations"]):
+            if isinstance(m, dict) and m.get("from") in ("gpt", "assistant"):
+                return str(m.get("value", "")).strip()
+    return ""
+
+
+def _analyze_specializer_profile(
+    rows: list[dict[str, Any]],
+    lengths: list[int],
+    group_strategy: str,
+    unique_groups: int,
+    group_overlap_count: int,
+) -> dict[str, Any]:
+    """Model Specializer EDA: detect task type, class skew, metric lock (Macro-F1 vs Token-F1),
+    context-window outliers, and Schema Doctor warnings (opaque numeric codes / raw token arrays).
+    """
+    targets = [_extract_row_target_label(r) for r in rows]
+    non_empty = [t for t in targets if t]
+    short_targets = [t for t in non_empty if len(t) <= 42 and "\n" not in t]
+
+    label_counts: dict[str, int] = {}
+    for t in short_targets:
+        norm = t.strip()
+        label_counts[norm] = label_counts.get(norm, 0) + 1
+
+    is_classification = (
+        len(non_empty) >= 4
+        and len(short_targets) >= int(0.75 * len(non_empty))
+        and 2 <= len(label_counts) <= 15
+    )
+    is_json_output = (
+        not is_classification
+        and len(non_empty) >= 2
+        and sum(1 for t in non_empty if t.startswith(("{", "["))) >= int(0.6 * len(non_empty))
+    )
+
+    imbalance_ratio = 1.0
+    raw_accuracy_rejected = False
+    metric_reason = "Balanced token-level F1 selected for open-ended generation."
+    recommended_metric = "token_f1"
+
+    if is_classification and label_counts:
+        mx_c = max(label_counts.values())
+        mn_c = max(min(label_counts.values()), 1)
+        imbalance_ratio = round(mx_c / mn_c, 2)
+        recommended_metric = "macro_f1"
+        if imbalance_ratio >= 3.0:
+            raw_accuracy_rejected = True
+            metric_reason = (
+                f"Class skew {imbalance_ratio}:1 detected — raw accuracy would reward majority-class guessing; "
+                "locked primary metric to Macro-F1."
+            )
+        else:
+            metric_reason = "Discrete label set detected — locked primary metric to Macro-F1."
+    elif is_json_output:
+        recommended_metric = "json_schema_f1"
+        metric_reason = "Structured JSON targets detected — locked primary metric to JSON Schema & Key F1."
+
+    # Schema Doctor hazard detection
+    hazards: list[dict[str, str]] = []
+    if is_classification and label_counts and all(re.fullmatch(r"\d+", k) for k in label_counts):
+        hazards.append(
+            {
+                "code": "opaque_numeric_labels",
+                "severity": "warn",
+                "message": (
+                    f"Targets use bare numeric codes ({sorted(label_counts.keys())[:6]}). "
+                    "Rewriting numeric codes to verbal labels via Schema Doctor improves LLM fine-tuning."
+                ),
+            }
+        )
+
+    array_like_inputs = 0
+    for r in rows[:50]:
+        blob = str(r.get("instruction", "")) + " " + str(r.get("input", ""))
+        if re.search(r"\[\s*'[^']+'\s*,\s*'[^']+'", blob):
+            array_like_inputs += 1
+    if array_like_inputs >= max(2, len(rows[:50]) // 4):
+        hazards.append(
+            {
+                "code": "raw_token_array_input",
+                "severity": "warn",
+                "message": "Inputs contain raw Python word-list arrays instead of natural prose; Schema Doctor can detokenize them.",
+            }
+        )
+
+    outliers_4k = sum(1 for ln in lengths if ln > 4096)
+    outliers_8k = sum(1 for ln in lengths if ln > 8192)
+    outliers_32k = sum(1 for ln in lengths if ln > 32768)
+    if outliers_8k > 0:
+        hazards.append(
+            {
+                "code": "context_length_outliers",
+                "severity": "warn",
+                "message": f"{outliers_8k} row(s) exceed 8,192 tokens ({outliers_32k} > 32k) and risk silent truncation.",
+            }
+        )
+
+    return {
+        "task_kind": "classification" if is_classification else ("structured_json" if is_json_output else "generation"),
+        "recommended_metric": recommended_metric,
+        "raw_accuracy_rejected": raw_accuracy_rejected,
+        "metric_reason": metric_reason,
+        "imbalance_ratio": imbalance_ratio,
+        "label_distribution": dict(sorted(label_counts.items(), key=lambda kv: -kv[1])[:12]) if is_classification else {},
+        "group_split": {
+            "strategy": group_strategy,
+            "unique_groups": unique_groups,
+            "cross_split_overlap": group_overlap_count,
+            "leak_free": group_overlap_count == 0,
+        },
+        "context_outliers": {
+            "over_4k": outliers_4k,
+            "over_8k": outliers_8k,
+            "over_32k": outliers_32k,
+        },
+        "schema_hazards": hazards,
+    }
+
+
 def _ingest_raw_records(
     name: str,
     source_type: str,
@@ -498,7 +676,7 @@ def _ingest_raw_records(
 ) -> Dataset:
     assert_disk_headroom(extra_needed_gb=0.2)
     malformed = 0
-    intermediates: list[dict[str, Any]] = []
+    intermediates: list[tuple[dict[str, Any], dict[str, Any]]] = []
     detected_counts: dict[str, int] = {}
 
     for r in raw_rows:
@@ -511,7 +689,7 @@ def _ingest_raw_records(
             continue
         sfmt = inter.get("source_fmt", "raw_text")
         detected_counts[sfmt] = detected_counts.get(sfmt, 0) + 1
-        intermediates.append(inter)
+        intermediates.append((r, inter))
 
     if not intermediates:
         raise ValueError(
@@ -524,11 +702,13 @@ def _ingest_raw_records(
         chosen_format = top_detected if top_detected in SUPPORTED_FORMATS else "raw_text"
 
     deduped_rows: list[dict[str, Any]] = []
+    row_group_keys: list[str] = []
+    group_sources: dict[str, int] = {}
     seen_hashes: set[str] = set()
     duplicates = 0
     plain_texts: list[str] = []
 
-    for inter in intermediates:
+    for idx, (orig_r, inter) in enumerate(intermediates):
         formatted = format_intermediate_row(inter, chosen_format)
         txt = _row_plain_text(formatted)
         digest = hashlib.sha256(txt.strip().lower().encode("utf-8")).hexdigest()
@@ -536,7 +716,10 @@ def _ingest_raw_records(
             duplicates += 1
             continue
         seen_hashes.add(digest)
+        gkey, gsrc = _extract_entity_group_key(orig_r, formatted, idx)
+        group_sources[gsrc] = group_sources.get(gsrc, 0) + 1
         deduped_rows.append(formatted)
+        row_group_keys.append(gkey)
         plain_texts.append(" ".join(str(v) for v in formatted.values()))
 
     # Token stats on target tokenizer
@@ -565,23 +748,59 @@ def _ingest_raw_records(
     threshold = float(get_app_setting("contamination_threshold", 0.05))
     max_overlap, blocked, contam_report = _check_contamination(plain_texts, threshold=threshold)
 
-    # Deterministic train/val split
+    # Group-disjoint deterministic train/val split (prevents entity/patient/document leakage)
     ds_id = new_id("ds")
     ds_dir = DATASETS_DIR / ds_id
     ds_dir.mkdir(parents=True, exist_ok=True)
 
-    rng = random.Random(42)
-    shuffled = list(deduped_rows)
-    rng.shuffle(shuffled)
-    if len(shuffled) >= 4:
-        val_count = max(1, int(round(len(shuffled) * min(max(val_ratio, 0.05), 0.4))))
-    elif len(shuffled) >= 2:
-        val_count = 1
-    else:
-        val_count = 0
+    groups_map: dict[str, list[dict[str, Any]]] = {}
+    for row_obj, gkey in zip(deduped_rows, row_group_keys):
+        groups_map.setdefault(gkey, []).append(row_obj)
 
-    val_items = shuffled[:val_count] if val_count > 0 else shuffled[:]
-    train_items = shuffled[val_count:] if val_count > 0 else shuffled[:]
+    rng = random.Random(42)
+    group_ids = list(groups_map.keys())
+    rng.shuffle(group_ids)
+
+    total_clean = len(deduped_rows)
+    if total_clean >= 4:
+        target_val = max(1, int(round(total_clean * min(max(val_ratio, 0.05), 0.4))))
+    elif total_clean >= 2:
+        target_val = 1
+    else:
+        target_val = 0
+
+    if len(group_ids) >= 2 and target_val > 0:
+        val_groups: set[str] = set()
+        val_items: list[dict[str, Any]] = []
+        train_items: list[dict[str, Any]] = []
+        for gid in group_ids:
+            grp_rows = groups_map[gid]
+            # Never put all groups into val; leave at least 1 group for train
+            if len(val_items) < target_val and (len(val_groups) < len(group_ids) - 1):
+                val_groups.add(gid)
+                val_items.extend(grp_rows)
+            else:
+                train_items.extend(grp_rows)
+        if not train_items and val_items:
+            train_items = val_items[:]
+        group_overlap = 0
+        dominant_group_src = max(group_sources.items(), key=lambda kv: kv[1])[0]
+        if dominant_group_src == "document_stem" and len(group_ids) == total_clean:
+            dominant_group_src = "row_unique"
+    else:
+        # Single-row or single-group fallback
+        val_items = deduped_rows[:]
+        train_items = deduped_rows[:]
+        group_overlap = 0 if total_clean <= 1 else 1
+        dominant_group_src = "single_group_fallback"
+
+    specializer_profile = _analyze_specializer_profile(
+        rows=deduped_rows,
+        lengths=lengths,
+        group_strategy=dominant_group_src,
+        unique_groups=len(group_ids),
+        group_overlap_count=group_overlap,
+    )
 
     train_path = ds_dir / "train.jsonl"
     val_path = ds_dir / "valid.jsonl"
@@ -606,6 +825,7 @@ def _ingest_raw_records(
         "token_stats": token_stats,
         "detected_formats": detected_counts,
         "final_format": chosen_format,
+        "specializer": specializer_profile,
     }
 
     ds = Dataset(
