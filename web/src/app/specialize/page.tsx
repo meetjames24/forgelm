@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowRight,
+  Check,
   CheckCircle2,
   Loader2,
   PackageOpen,
@@ -16,6 +17,12 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useWorkflow } from "@/lib/workflow-context";
+import {
+  formatDatasetDisplay,
+  formatMetricName,
+  formatModelDisplay,
+  formatParams,
+} from "@/lib/format";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -53,12 +60,16 @@ export default function SpecializePage() {
     setJobs(jbList);
 
     if (!datasetId && dsList.length > 0) {
-      setDatasetId(dsList[0].id);
+      const preferredDs =
+        dsList.find((d: any) => /alpaca|ultrachat/i.test(d.name)) ||
+        dsList.find((d: any) => d.format === "chatml" || d.format === "alpaca") ||
+        dsList[0];
+      setDatasetId(preferredDs.id);
     }
     if (!baseVersionId && mvList.length > 0) {
       const base =
-        mvList.find((v: any) => v.stage === "base" && v.params_b <= 1.0) ||
-        mvList.find((v: any) => v.stage === "base") ||
+        mvList.find((v: any) => v.stage === "base" && !/nvfp4/i.test(v.name) && v.params_b >= 0.1 && v.params_b <= 4.5) ||
+        mvList.find((v: any) => v.stage === "base" && !/nvfp4/i.test(v.name)) ||
         mvList[0];
       setBaseVersionId(base.id);
     }
@@ -86,11 +97,7 @@ export default function SpecializePage() {
         }),
       });
       setEda(res);
-      if (res.strategy?.mode === "apo_only") {
-        setRunMode("apo_only");
-      } else {
-        setRunMode("apo_and_sft");
-      }
+      setRunMode(res.strategy?.mode === "apo_only" ? "apo_only" : "apo_and_sft");
     } catch (e: any) {
       setMsg(e.message);
     } finally {
@@ -151,6 +158,22 @@ export default function SpecializePage() {
     }
   };
 
+  const baseCandidates = useMemo(() => {
+    return versions
+      .filter((v) => v.stage === "base" || v.stage === "pretrain")
+      .filter((v) => !/nvfp4/i.test(v.name))
+      .sort((a, b) => (a.params_b || 0) - (b.params_b || 0));
+  }, [versions]);
+
+  const orderedDatasets = useMemo(() => {
+    return [...datasets].sort((a, b) => {
+      const aInst = a.format === "chatml" || a.format === "alpaca" ? 1 : 0;
+      const bInst = b.format === "chatml" || b.format === "alpaca" ? 1 : 0;
+      if (aInst !== bInst) return bInst - aInst;
+      return (b.train_rows || 0) - (a.train_rows || 0);
+    });
+  }, [datasets]);
+
   const latestSpecJob = useMemo(
     () => jobs.find((j) => j.job_type === "specialize"),
     [jobs]
@@ -168,180 +191,239 @@ export default function SpecializePage() {
   const isSpecRunning =
     latestSpecJob && (latestSpecJob.status === "running" || latestSpecJob.status === "queued");
   const auditReport = specMeta?.audit;
-  const baseCandidates = versions.filter((v) => v.stage !== "quant");
   const specProfile = eda?.specializer_profile;
   const hazards: any[] = specProfile?.schema_hazards || [];
 
   return (
     <div className="space-y-6">
-      {/* FOCUSED PAGE HEADER */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary">
-            <Sparkles className="h-3.5 w-3.5" /> Guided Model Specializer
-          </div>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight">
-            Specialize an AI Model on Your Data
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground max-w-2xl">
-            Checks your dataset for leakage and skew, tests Prompt Optimization first, runs LoRA fine-tuning, and verifies real held-out gains with an independent Auditor.
-          </p>
+      {/* HEADER */}
+      <div>
+        <div className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/25 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+          <Sparkles className="h-3 w-3" /> Guided Model Specializer
         </div>
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-foreground">
+          Specialize a Model on Your Data
+        </h1>
+        <p className="mt-0.5 text-sm text-muted-foreground max-w-2xl">
+          Audits train/val splits for leakage, tests zero-cost Prompt Optimization first, runs LoRA fine-tuning, and verifies held-out gains with an independent Auditor.
+        </p>
       </div>
 
       {msg && (
-        <div className="rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 text-sm font-medium text-foreground">
+        <div className="rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium shadow-sm">
           {msg}
         </div>
       )}
 
-      {/* STEP 1: SINGLE CLEAN INPUT CARD */}
+      {/* STEP 1: CLEAN SELECTION TILES */}
       <Card>
         <CardHeader className="pb-4">
-          <CardTitle>1. Choose Your Data, Base Model &amp; Goal</CardTitle>
+          <CardTitle>1. Select Base Model, Dataset &amp; Goal</CardTitle>
           <CardDescription>
-            Pick an imported dataset and a local base model to inspect data hygiene and recommended adaptation strategy.
+            Click a local model and an imported dataset to run automated pre-training diagnostics.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-sm">
-                <label className="font-semibold">Dataset</label>
-                <Link href="/datasets" className="text-xs font-semibold text-primary hover:underline">
-                  + Import Dataset
-                </Link>
-              </div>
-              <select
-                value={datasetId}
-                onChange={(e) => {
-                  setDatasetId(e.target.value);
-                  runAnalysis(e.target.value, baseVersionId);
-                }}
-                className="flex h-10 w-full rounded-lg border border-input bg-card px-3 text-sm font-medium"
-              >
-                {datasets.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name} ({d.train_rows} train / {d.val_rows} val · {d.format})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-sm">
-                <label className="font-semibold">Base Model (On This Mac)</label>
-                <Link href="/models" className="text-xs font-semibold text-primary hover:underline">
+        <CardContent className="space-y-5">
+          <div className="grid gap-5 lg:grid-cols-2">
+            {/* BASE MODEL TILES */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Base Model (On This Mac)
+                </label>
+                <Link href="/models" className="text-xs font-semibold text-foreground hover:underline">
                   + Pull Model
                 </Link>
               </div>
-              <select
-                value={baseVersionId}
-                onChange={(e) => {
-                  setBaseVersionId(e.target.value);
-                  runAnalysis(datasetId, e.target.value);
-                }}
-                className="flex h-10 w-full rounded-lg border border-input bg-card px-3 text-sm font-medium"
-              >
-                {baseCandidates.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name} ({v.quant_format})
-                  </option>
-                ))}
-              </select>
+              <div className="space-y-2">
+                {baseCandidates.map((v) => {
+                  const active = baseVersionId === v.id;
+                  const disp = formatModelDisplay(v.name, {
+                    modelId: v.model_id,
+                    stage: v.stage,
+                    quantFormat: v.quant_format,
+                  });
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => {
+                        setBaseVersionId(v.id);
+                        runAnalysis(datasetId, v.id);
+                      }}
+                      className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all ${
+                        active
+                          ? "border-primary bg-muted/60 ring-1 ring-primary"
+                          : "border-border bg-card hover:bg-muted/35"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-foreground truncate">
+                          {disp.title}
+                        </div>
+                        <div className="text-xs text-muted-foreground truncate">
+                          {disp.subtitle}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Badge variant="secondary">{formatParams(v.params_b)}</Badge>
+                        <Badge variant="outline">{disp.formatLabel}</Badge>
+                        {active && (
+                          <span className="ml-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                            <Check className="h-3 w-3" />
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* DATASET TILES */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Training Dataset
+                </label>
+                <Link href="/datasets" className="text-xs font-semibold text-foreground hover:underline">
+                  + Import Dataset
+                </Link>
+              </div>
+              <div className="space-y-2 max-h-[224px] overflow-y-auto pr-0.5">
+                {orderedDatasets.map((d) => {
+                  const active = datasetId === d.id;
+                  const disp = formatDatasetDisplay(d);
+                  return (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => {
+                        setDatasetId(d.id);
+                        runAnalysis(d.id, baseVersionId);
+                      }}
+                      className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all ${
+                        active
+                          ? "border-primary bg-muted/60 ring-1 ring-primary"
+                          : "border-border bg-card hover:bg-muted/35"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-foreground truncate">
+                          {disp.title}
+                        </div>
+                        <div className="text-xs text-muted-foreground truncate">
+                          {d.train_rows} train / {d.val_rows} val rows · {disp.source}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Badge variant="outline">{d.format}</Badge>
+                        {active && (
+                          <span className="ml-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                            <Check className="h-3 w-3" />
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-sm font-semibold">Plain-English Task Goal</label>
+          <div className="space-y-1.5 border-t border-border pt-4">
+            <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Task Objective
+            </label>
             <div className="flex flex-wrap gap-2">
               <Input
                 className="flex-1 min-w-[260px]"
                 value={goal}
                 onChange={(e) => setGoal(e.target.value)}
-                placeholder="e.g. Extract structured clinical answers accurately without hallucinating"
+                placeholder="e.g. Answer clinical or domain questions concisely without hallucinating"
               />
               <Button
                 variant="secondary"
                 onClick={() => runAnalysis()}
                 disabled={analyzing || !datasetId}
               >
-                {analyzing ? "Analyzing..." : "Refresh Analysis"}
+                {analyzing ? "Analyzing..." : "Re-Analyze"}
               </Button>
             </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* STEP 2: DATA HYGIENE SAFEGUARDS & LAUNCH */}
+      {/* STEP 2: SAFEGUARDS & RUNNER */}
       {eda && (
         <Card>
           <CardHeader className="pb-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <CardTitle>2. Automated Safeguards &amp; Strategy</CardTitle>
+                <CardTitle>2. Data Hygiene Safeguards &amp; Launch</CardTitle>
                 <CardDescription>
-                  Pre-training checks on <strong>{eda.dataset_name}</strong> ({eda.train_rows} train /{" "}
+                  Automated diagnostics on{" "}
+                  <strong>{formatDatasetDisplay({ name: eda.dataset_name }).title}</strong> ({eda.train_rows} train /{" "}
                   {eda.val_rows} held-out validation rows)
                 </CardDescription>
               </div>
               <Badge variant={eda.split_audit?.leak_free ? "success" : "warning"}>
-                {eda.split_audit?.leak_free ? "Split Leak-Free" : "Overlap Detected"}
+                {eda.split_audit?.leak_free ? "✓ Zero Split Leakage" : "Overlap Detected"}
               </Badge>
             </div>
           </CardHeader>
-          <CardContent className="space-y-5">
+          <CardContent className="space-y-4">
             <div className="grid gap-3.5 md:grid-cols-3">
-              <div className="rounded-xl border border-border bg-muted/40 p-4 space-y-1">
-                <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                  Leakage Check
+              <div className="rounded-xl border border-border bg-muted/35 p-4 space-y-1">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Split Integrity
                 </div>
-                <div className="text-sm font-bold text-foreground">
+                <div className="text-base font-bold text-foreground">
                   {eda.split_audit?.leak_free
-                    ? "Zero Train/Val Overlap"
-                    : `${eda.split_audit?.exact_row_overlap} Overlaps Found`}
+                    ? "0 Leaked Entities"
+                    : `${eda.split_audit?.exact_row_overlap} Overlaps`}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Group-disjoint partitioning keeps related documents and entities in a single split.
+                  Group-disjoint split isolates documents &amp; stems to one partition.
                 </p>
               </div>
 
-              <div className="rounded-xl border border-border bg-muted/40 p-4 space-y-1">
-                <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                  Locked Task Metric
+              <div className="rounded-xl border border-border bg-muted/35 p-4 space-y-1">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Locked Eval Metric
                 </div>
-                <div className="text-sm font-bold text-foreground uppercase">
-                  {specProfile?.recommended_metric?.replace(/_/g, " ") || "Token F1"}
+                <div className="text-base font-bold text-foreground">
+                  {formatMetricName(specProfile?.recommended_metric)}
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-muted-foreground line-clamp-2">
                   {specProfile?.metric_reason}
                 </p>
               </div>
 
-              <div className="rounded-xl border border-border bg-muted/40 p-4 space-y-1">
-                <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                  Context Window Fit
+              <div className="rounded-xl border border-border bg-muted/35 p-4 space-y-1">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Context Budget
                 </div>
-                <div className="text-sm font-bold text-foreground">
-                  Max {eda.token_stats?.max_tokens || 0} / {eda.model_context_length} tokens
+                <div className="text-base font-bold text-foreground">
+                  {eda.token_stats?.max_tokens || 0} / {eda.model_context_length} tok
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {eda.context_exceeded
-                    ? "Outliers exceed model context—run Schema Doctor below."
-                    : "95th percentile fits cleanly without silent truncation."}
+                    ? "Outliers exceed context window—run Schema Doctor."
+                    : "All examples fit cleanly without truncation."}
                 </p>
               </div>
             </div>
 
             {hazards.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-600/40 bg-amber-500/15 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-600/30 bg-amber-500/10 p-4">
                 <div className="space-y-1 text-sm text-amber-950 dark:text-amber-100 max-w-2xl">
-                  <div className="font-bold flex items-center gap-1.5">
+                  <div className="font-semibold flex items-center gap-1.5">
                     <AlertTriangle className="h-4 w-4 shrink-0" />
-                    Schema Doctor Found {hazards.length} Improvable Formatting Issue(s)
+                    Schema Doctor detected {hazards.length} improvable formatting pattern(s)
                   </div>
                   {hazards.map((h, i) => (
-                    <div key={i} className="text-xs">
+                    <div key={i} className="text-xs opacity-90">
                       • {h.message}
                     </div>
                   ))}
@@ -354,26 +436,34 @@ export default function SpecializePage() {
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-muted/30 p-4">
-              <div className="space-y-1.5">
-                <div className="text-sm font-bold">{eda.strategy?.label}</div>
-                <div className="flex flex-wrap gap-4 text-sm">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="radio"
-                      checked={runMode === "apo_only"}
-                      onChange={() => setRunMode("apo_only")}
-                    />
-                    <span>Prompt Optimization Only (~25s · $0)</span>
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="radio"
-                      checked={runMode === "apo_and_sft"}
-                      onChange={() => setRunMode("apo_and_sft")}
-                    />
-                    <span>Prompt Optimization + LoRA Fine-Tune (~2–3 min)</span>
-                  </label>
-                </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRunMode("apo_only")}
+                  className={`rounded-lg border px-3.5 py-2 text-left text-xs transition-all ${
+                    runMode === "apo_only"
+                      ? "border-primary bg-card font-semibold ring-1 ring-primary"
+                      : "border-border bg-card/60 text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <div>Prompt Optimization Only</div>
+                  <div className="text-[11px] text-muted-foreground font-normal">~25 sec · Free</div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setRunMode("apo_and_sft")}
+                  className={`rounded-lg border px-3.5 py-2 text-left text-xs transition-all ${
+                    runMode === "apo_and_sft"
+                      ? "border-primary bg-card font-semibold ring-1 ring-primary"
+                      : "border-border bg-card/60 text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <div>Prompt Optimization + LoRA Fine-Tune</div>
+                  <div className="text-[11px] text-muted-foreground font-normal">
+                    ~2 min · Full baseline comparison
+                  </div>
+                </button>
               </div>
 
               <Button
@@ -396,13 +486,13 @@ export default function SpecializePage() {
         </Card>
       )}
 
-      {/* LIVE PROGRESS OR INDEPENDENT AUDITOR VERDICT */}
+      {/* STEP 3: INDEPENDENT AUDITOR VERDICT */}
       {latestSpecJob && (
-        <Card className="border-2 border-primary/40">
+        <Card>
           <CardHeader className="pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-primary" />
+                <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                 3. Independent Auditor Verdict
               </CardTitle>
               <Badge
@@ -417,18 +507,16 @@ export default function SpecializePage() {
                 }
               >
                 {isSpecRunning
-                  ? `Step ${latestSpecJob.current_step}/${latestSpecJob.total_steps}`
+                  ? `Running Step ${latestSpecJob.current_step}/${latestSpecJob.total_steps}`
                   : auditReport?.verdict?.replace(/_/g, " ") || latestSpecJob.status}
               </Badge>
             </div>
-            <CardDescription>
-              {specMeta?.stage_label || latestSpecJob.name}
-            </CardDescription>
+            <CardDescription>{specMeta?.stage_label || latestSpecJob.name}</CardDescription>
           </CardHeader>
 
           <CardContent className="space-y-4">
             {isSpecRunning && (
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-secondary">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
                 <div
                   className="h-full bg-primary transition-all duration-500"
                   style={{
@@ -441,52 +529,55 @@ export default function SpecializePage() {
             {auditReport && (
               <>
                 <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="rounded-xl border border-border bg-muted/40 p-4">
-                    <div className="text-xs font-semibold text-muted-foreground">
+                  <div className="rounded-xl border border-border bg-muted/30 p-4">
+                    <div className="text-xs font-medium text-muted-foreground">
                       1. Untuned Base Model
                     </div>
-                    <div className="mt-1 text-2xl font-extrabold font-mono">
+                    <div className="mt-1 text-2xl font-bold font-mono">
                       {auditReport.scores?.zero_shot_baseline ?? 0}%
                     </div>
-                    <div className="text-xs text-muted-foreground uppercase">
-                      Held-Out {auditReport.metric}
+                    <div className="text-[11px] text-muted-foreground">
+                      Held-out {formatMetricName(auditReport.metric)}
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-border bg-muted/40 p-4">
-                    <div className="text-xs font-semibold text-muted-foreground">
+                  <div className="rounded-xl border border-border bg-muted/30 p-4">
+                    <div className="text-xs font-medium text-muted-foreground">
                       2. Prompt-Optimized (APO)
                     </div>
-                    <div className="mt-1 text-2xl font-extrabold font-mono">
+                    <div className="mt-1 text-2xl font-bold font-mono">
                       {auditReport.scores?.apo_prompt_optimized !== null &&
                       auditReport.scores?.apo_prompt_optimized !== undefined
                         ? `${auditReport.scores.apo_prompt_optimized}%`
                         : "—"}
                     </div>
-                    <div className="text-xs text-muted-foreground">
-                      Few-shot + constraints ($0)
+                    <div className="text-[11px] text-muted-foreground">
+                      Few-shot + output constraints
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-primary/40 bg-primary/10 p-4">
-                    <div className="text-xs font-semibold text-primary">
+                  <div className="rounded-xl border border-emerald-600/30 bg-emerald-500/[0.08] p-4">
+                    <div className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
                       3. LoRA Fine-Tuned Weights
                     </div>
-                    <div className="mt-1 text-2xl font-extrabold font-mono">
+                    <div className="mt-1 text-2xl font-bold font-mono">
                       {auditReport.scores?.lora_fine_tuned !== null &&
                       auditReport.scores?.lora_fine_tuned !== undefined
                         ? `${auditReport.scores.lora_fine_tuned}%`
-                        : "Skipped (APO mode)"}
+                        : "APO Mode"}
                     </div>
-                    <div className="text-xs text-muted-foreground">
-                      Winner: <strong>{auditReport.winner?.mode?.replace(/_/g, " ")}</strong>
+                    <div className="text-[11px] text-muted-foreground">
+                      Selected Winner:{" "}
+                      <strong className="text-foreground">
+                        {auditReport.winner?.mode?.replace(/_/g, " ")}
+                      </strong>
                     </div>
                   </div>
                 </div>
 
                 <div className="space-y-2 rounded-xl border border-border bg-muted/25 p-4">
-                  <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    Verified Execution Receipts
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Cryptographic Execution Receipts
                   </div>
                   <div className="grid gap-2 md:grid-cols-2">
                     {(auditReport.checks || []).map((chk: any, idx: number) => (
@@ -494,10 +585,10 @@ export default function SpecializePage() {
                         {chk.passed ? (
                           <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                         ) : (
-                          <AlertTriangle className="h-4 w-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+                          <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                         )}
                         <div>
-                          <span className="font-bold">{chk.check}:</span>{" "}
+                          <span className="font-semibold text-foreground">{chk.check}:</span>{" "}
                           <span className="text-muted-foreground">{chk.detail}</span>
                         </div>
                       </div>
@@ -507,7 +598,7 @@ export default function SpecializePage() {
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                   <span className="text-xs text-muted-foreground">
-                    Certified Winner Version: <code>{auditReport.winner?.version_id}</code>
+                    Certified Winner Checkpoint: <code>{auditReport.winner?.version_id}</code>
                   </span>
                   <div className="flex gap-2">
                     <Button
@@ -517,7 +608,7 @@ export default function SpecializePage() {
                         router.push("/evals");
                       }}
                     >
-                      View Full Scorecard
+                      Open Scorecard
                     </Button>
                     <Button
                       onClick={() => {
@@ -525,7 +616,8 @@ export default function SpecializePage() {
                         router.push("/exports");
                       }}
                     >
-                      <PackageOpen className="h-4 w-4" /> Distribute Winner <ArrowRight className="h-4 w-4" />
+                      <PackageOpen className="h-4 w-4" /> Distribute Winner{" "}
+                      <ArrowRight className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>

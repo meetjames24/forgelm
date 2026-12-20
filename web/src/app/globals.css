@@ -3,47 +3,47 @@
 @tailwind utilities;
 
 @layer base {
-  /* Default: Crisp Daylight High-Contrast Studio (WCAG AAA legibility) */
+  /* Crisp Studio Light (Vercel / Linear neutral zinc canvas + high-contrast ink CTAs) */
   :root {
-    --background: 214 32% 96%;
-    --foreground: 222 47% 10%;
+    --background: 240 5% 96.5%;
+    --foreground: 240 10% 6%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 10%;
-    --primary: 161 92% 27%;
+    --card-foreground: 240 10% 6%;
+    --primary: 240 10% 9%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 214 28% 90%;
-    --secondary-foreground: 222 47% 12%;
-    --muted: 214 28% 92%;
-    --muted-foreground: 215 25% 32%;
-    --accent: 214 32% 88%;
-    --accent-foreground: 222 47% 10%;
-    --destructive: 0 76% 44%;
+    --secondary: 240 5% 93%;
+    --secondary-foreground: 240 10% 10%;
+    --muted: 240 5% 95%;
+    --muted-foreground: 240 5% 36%;
+    --accent: 240 5% 91%;
+    --accent-foreground: 240 10% 8%;
+    --destructive: 348 83% 47%;
     --destructive-foreground: 0 0% 100%;
-    --border: 214 26% 78%;
-    --input: 214 28% 70%;
-    --ring: 161 92% 27%;
+    --border: 240 6% 88%;
+    --input: 240 6% 82%;
+    --ring: 240 10% 9%;
     --radius: 0.65rem;
   }
 
-  /* High-Contrast Slate Dark Studio (distinct card elevation & bright borders) */
+  /* High-Contrast Studio Dark (Obsidian canvas + elevated zinc-900 cards + crisp white CTAs) */
   .dark {
-    --background: 222 45% 7%;
-    --foreground: 210 40% 98%;
-    --card: 220 36% 13%;
-    --card-foreground: 210 40% 98%;
-    --primary: 158 76% 46%;
-    --primary-foreground: 222 47% 7%;
-    --secondary: 217 30% 21%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217 30% 19%;
-    --muted-foreground: 214 26% 77%;
-    --accent: 217 30% 23%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 74% 56%;
+    --background: 240 10% 5%;
+    --foreground: 0 0% 98%;
+    --card: 240 7% 10%;
+    --card-foreground: 0 0% 98%;
+    --primary: 0 0% 98%;
+    --primary-foreground: 240 10% 6%;
+    --secondary: 240 6% 16%;
+    --secondary-foreground: 0 0% 96%;
+    --muted: 240 6% 13.5%;
+    --muted-foreground: 240 5% 68%;
+    --accent: 240 6% 18%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 348 83% 58%;
     --destructive-foreground: 0 0% 100%;
-    --border: 217 26% 30%;
-    --input: 217 28% 34%;
-    --ring: 158 76% 46%;
+    --border: 240 6% 22%;
+    --input: 240 6% 26%;
+    --ring: 0 0% 90%;
   }
 }
 
@@ -53,6 +53,7 @@
   }
   body {
     @apply bg-background text-foreground antialiased text-[14px] leading-relaxed;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
   select {
     @apply text-foreground bg-card border-input;

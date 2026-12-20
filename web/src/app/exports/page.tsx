@@ -3,9 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  AlertTriangle,
   ArrowRight,
-  CheckCircle2,
   Cpu,
   ExternalLink,
   FileCheck2,
@@ -18,17 +16,11 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useWorkflow } from "@/lib/workflow-context";
+import { formatBytes, formatFormatLabel, formatModelDisplay } from "@/lib/format";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-
-function formatBytes(bytes: number): string {
-  if (!bytes || bytes <= 0) return "—";
-  const gb = bytes / 1024 ** 3;
-  if (gb >= 1) return `${gb.toFixed(2)} GB`;
-  return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
-}
 
 export default function ExportsPage() {
   const { selection } = useWorkflow();
@@ -68,13 +60,18 @@ export default function ExportsPage() {
     if (candidates.length === 0) return;
 
     if (!selectedCandidateId) {
-      let resolved = candidates[0];
+      const mostBuilt = [...candidates].sort((a, b) => {
+        const aBuilt = (a.artifact_matrix || []).filter((m: any) => m.built).length;
+        const bBuilt = (b.artifact_matrix || []).filter((m: any) => m.built).length;
+        return bBuilt - aBuilt;
+      })[0];
+      let resolved = mostBuilt || candidates[0];
       if (selection.versionId) {
         const direct = candidates.find((c) => c.source_version_id === selection.versionId);
         const byChild = candidates.find((c) =>
           (c.artifact_matrix || []).some((m: any) => m.version_id === selection.versionId)
         );
-        resolved = direct || byChild || candidates[0];
+        resolved = direct || byChild || resolved;
       }
       setSelectedCandidateId(resolved.source_version_id);
     }
@@ -320,21 +317,22 @@ export default function ExportsPage() {
   };
 
   const qg = candidate?.quality_gate;
+  const candidateDisplay = candidate ? formatModelDisplay(candidate.name) : null;
 
   return (
     <div className="space-y-6">
-      {/* HEADER + MODEL PICKER */}
+      {/* HEADER + RELEASE CANDIDATE PICKER */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight">5. Distribute Model</h1>
-          <p className="text-sm text-muted-foreground">
-            Compile to GGUF/MLX, run locally in LM Studio or Ollama, and publish a certified release.
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Distribute Model</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Compile quantized GGUF &amp; MLX artifacts, deploy locally to LM Studio or Ollama, and publish a checksummed release.
           </p>
         </div>
 
         {pipeline?.candidates?.length > 0 && (
-          <div className="min-w-[280px] space-y-1">
-            <label className="text-xs font-bold uppercase text-muted-foreground">
+          <div className="min-w-[270px] space-y-1">
+            <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Release Candidate
             </label>
             <select
@@ -348,7 +346,7 @@ export default function ExportsPage() {
             >
               {pipeline.candidates.map((c: any) => (
                 <option key={c.source_version_id} value={c.source_version_id}>
-                  {c.name}
+                  {formatModelDisplay(c.name).title}
                 </option>
               ))}
             </select>
@@ -356,18 +354,18 @@ export default function ExportsPage() {
         )}
       </div>
 
-      {/* 3-STEP WIZARD TABS (SHOWS ONLY 1 CLEAN VIEW AT A TIME) */}
-      <div className="grid grid-cols-3 gap-2 rounded-xl border border-border bg-card p-1.5 shadow-sm">
+      {/* 3-STEP SEGMENTED WIZARD */}
+      <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-border bg-card p-1.5 shadow-sm">
         {[
-          { id: "compile", label: "Step 1 · Compile GGUF & MLX" },
-          { id: "local", label: "Step 2 · Run Locally (LM Studio / Ollama)" },
-          { id: "publish", label: "Step 3 · Package & Publish (Hugging Face)" },
+          { id: "compile", label: "1. Compile GGUF & MLX" },
+          { id: "local", label: "2. Run Locally (LM Studio / Ollama)" },
+          { id: "publish", label: "3. Package & Publish (Hugging Face)" },
         ].map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => setStepTab(t.id as any)}
-            className={`rounded-lg px-4 py-2.5 text-sm font-bold transition-colors ${
+            className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
               stepTab === t.id
                 ? "bg-primary text-primary-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground"
@@ -379,29 +377,29 @@ export default function ExportsPage() {
       </div>
 
       {msg && (
-        <div className="rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 text-sm font-medium">
+        <div className="rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium shadow-sm">
           {msg}
         </div>
       )}
 
-      {/* STEP 1 VIEW: QUALITY GATE + BUILD MATRIX */}
+      {/* STEP 1 VIEW: BUILD MATRIX */}
       {candidate && stepTab === "compile" && (
         <Card>
           <CardHeader className="pb-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <CardTitle>Compile Formats for {candidate.name}</CardTitle>
+                <CardTitle>Compile Formats for {candidateDisplay?.title}</CardTitle>
                 <CardDescription>
-                  Check <strong>gguf-Q4_K_M</strong> for LM Studio &amp; Ollama and{" "}
-                  <strong>mlx-4bit</strong> for native Apple Silicon speed.
+                  Select <strong>GGUF Q4_K_M</strong> for LM Studio &amp; Ollama and{" "}
+                  <strong>MLX 4-bit</strong> for native Apple Silicon acceleration.
                 </CardDescription>
               </div>
-              <Badge variant={qg?.all_passed ? "success" : "warning"}>
+              <Badge variant={qg?.all_passed ? "success" : "secondary"}>
                 {qg?.all_passed
-                  ? `Quality Gate Passed (${candidate.scorecard?.overall_score}% avg)`
+                  ? `✓ Quality Gate Passed (${candidate.scorecard?.overall_score}% avg)`
                   : qg?.benchmarked
-                  ? "Regression Warning (>2pt drop)"
-                  : "Unscored — Benchmark Recommended"}
+                  ? "Scored (Review Deltas)"
+                  : "Benchmark Recommended"}
               </Badge>
             </div>
           </CardHeader>
@@ -410,12 +408,12 @@ export default function ExportsPage() {
             <div className="overflow-x-auto rounded-xl border border-border">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-border bg-muted/50 text-left text-xs font-bold uppercase text-muted-foreground">
-                    <th className="px-4 py-3 w-12">Select</th>
+                  <tr className="border-b border-border bg-muted/40 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <th className="px-4 py-3 w-12">Build</th>
                     <th className="px-4 py-3">Format</th>
-                    <th className="px-4 py-3">Best For</th>
+                    <th className="px-4 py-3">Target Runtime</th>
                     <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Size &amp; Speed</th>
+                    <th className="px-4 py-3">Size &amp; Throughput</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -423,7 +421,7 @@ export default function ExportsPage() {
                     <tr key={row.format} className="hover:bg-muted/30">
                       <td className="px-4 py-3">
                         {idx === 0 ? (
-                          "—"
+                          <span className="text-muted-foreground text-xs">Src</span>
                         ) : (
                           <input
                             type="checkbox"
@@ -432,11 +430,16 @@ export default function ExportsPage() {
                           />
                         )}
                       </td>
-                      <td className="px-4 py-3 font-mono font-bold">{row.format}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{row.role}</td>
+                      <td className="px-4 py-3 font-semibold text-foreground">
+                        {formatFormatLabel(row.format)}
+                        <span className="ml-2 font-mono text-xs text-muted-foreground">
+                          {row.format}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">{row.role}</td>
                       <td className="px-4 py-3">
                         {row.active_job ? (
-                          <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
                             <Loader2 className="h-3.5 w-3.5 animate-spin" /> Compiling
                           </span>
                         ) : row.built ? (
@@ -445,7 +448,7 @@ export default function ExportsPage() {
                           <Badge variant="secondary">Not Built</Badge>
                         )}
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs">
+                      <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
                         {row.size_bytes ? formatBytes(row.size_bytes) : "—"}
                         {row.speed_tok_s ? ` · ${row.speed_tok_s} tok/s` : ""}
                       </td>
@@ -457,7 +460,7 @@ export default function ExportsPage() {
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <Button onClick={handleBuildMatrix} disabled={busy || checkedFormats.length === 0}>
-                <Cpu className="h-4 w-4" /> Compile Checked Formats ({checkedFormats.length})
+                <Cpu className="h-4 w-4" /> Compile Selected Formats ({checkedFormats.length})
               </Button>
               <Button variant="secondary" onClick={() => setStepTab("local")}>
                 Next: Run Locally <ArrowRight className="h-4 w-4" />
@@ -467,24 +470,26 @@ export default function ExportsPage() {
         </Card>
       )}
 
-      {/* STEP 2 VIEW: LOCAL DEPLOYMENT (LM STUDIO, OLLAMA & OPENAI /V1) */}
+      {/* STEP 2 VIEW: LOCAL DEPLOYMENT */}
       {candidate && stepTab === "local" && (
         <div className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-5 py-3.5">
-            <span className="text-sm font-bold">Artifact to Deploy:</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-5 py-3.5 shadow-sm">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Active Artifact
+            </span>
             <div className="flex flex-wrap gap-2">
               {builtArtifacts.map((art: any) => (
                 <button
                   key={art.version_id}
                   type="button"
                   onClick={() => setSelectedArtifactId(art.version_id)}
-                  className={`rounded-lg border px-3 py-1.5 font-mono text-xs font-bold transition-colors ${
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                     activeArtifact?.version_id === art.version_id
                       ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border bg-muted/30 text-foreground"
+                      : "border-border bg-muted/40 text-foreground hover:bg-accent"
                   }`}
                 >
-                  {art.format} ({formatBytes(art.size_bytes)})
+                  {formatFormatLabel(art.format)} ({formatBytes(art.size_bytes)})
                 </button>
               ))}
             </div>
@@ -496,11 +501,11 @@ export default function ExportsPage() {
                 <div className="flex items-center justify-between">
                   <CardTitle>LM Studio</CardTitle>
                   <Badge variant={pipeline?.lmstudio?.server_running ? "success" : "secondary"}>
-                    {pipeline?.lmstudio?.server_running ? "Active (:1234)" : "Installed"}
+                    {pipeline?.lmstudio?.server_running ? "Server Active (:1234)" : "Installed"}
                   </Badge>
                 </div>
                 <CardDescription>
-                  Zero-copy installs into <code>~/.lmstudio/models/</code> and loads into memory.
+                  Installs zero-copy into <code>~/.lmstudio/models/</code> and loads into memory.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -508,14 +513,18 @@ export default function ExportsPage() {
                   <Button onClick={() => handleLmStudioExport(true)} disabled={busy}>
                     <PackageOpen className="h-4 w-4" /> Install &amp; Load Live
                   </Button>
-                  <Button variant="outline" onClick={() => handleLmStudioExport(false)} disabled={busy}>
-                    Copy Only
+                  <Button
+                    variant="outline"
+                    onClick={() => handleLmStudioExport(false)}
+                    disabled={busy}
+                  >
+                    Copy Weights Only
                   </Button>
                 </div>
 
                 {pipeline?.lmstudio?.server_running && (
                   <div className="space-y-2 border-t border-border pt-3">
-                    <div className="text-xs font-bold uppercase text-muted-foreground">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                       Test LM Studio (:1234)
                     </div>
                     <div className="flex gap-2">
@@ -541,7 +550,7 @@ export default function ExportsPage() {
               <CardHeader className="pb-3">
                 <CardTitle>Ollama &amp; Local OpenAI API</CardTitle>
                 <CardDescription>
-                  Test immediately via ForgeLM&apos;s <code>/v1</code> server or register in Ollama.
+                  Query immediately via ForgeLM&apos;s <code>/v1/chat/completions</code> endpoint or register in Ollama.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -579,18 +588,18 @@ ollama run ${(ollamaResult || candidate.channels.ollama).tag}`}
         </div>
       )}
 
-      {/* STEP 3 VIEW: PACKAGE BUNDLE & PUBLISH TO HUGGING FACE */}
+      {/* STEP 3 VIEW: PACKAGE & PUBLISH */}
       {candidate && stepTab === "publish" && (
         <Card>
           <CardHeader className="pb-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <CardTitle className="flex items-center gap-2">
-                  <Globe className="h-5 w-5 text-primary" />
+                  <Globe className="h-4 w-4" />
                   Package Release Bundle &amp; Publish to Hugging Face
                 </CardTitle>
                 <CardDescription>
-                  Generates a checksummed release folder and uploads to Hugging Face only after you review and confirm.
+                  Generates a SHA-256 checksummed release folder and uploads to Hugging Face only after explicit confirmation.
                 </CardDescription>
               </div>
               {pipeline?.hf_token_configured ? (
@@ -606,9 +615,9 @@ ollama run ${(ollamaResult || candidate.channels.ollama).tag}`}
           </CardHeader>
 
           <CardContent className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/35 p-4">
               <div className="text-sm">
-                <div className="font-bold">Certified Release Bundle</div>
+                <div className="font-semibold">Certified Release Bundle</div>
                 <div className="text-xs text-muted-foreground">
                   {candidate.release_bundle || bundlePreview
                     ? `Ready: exports/releases/${String(
@@ -627,7 +636,7 @@ ollama run ${(ollamaResult || candidate.channels.ollama).tag}`}
 
             <div className="grid gap-4 md:grid-cols-4 items-end">
               <div>
-                <label className="text-xs font-bold uppercase text-muted-foreground">
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Repo Preset
                 </label>
                 <select
@@ -645,7 +654,7 @@ ollama run ${(ollamaResult || candidate.channels.ollama).tag}`}
               </div>
 
               <div className="md:col-span-2">
-                <label className="text-xs font-bold uppercase text-muted-foreground">
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Target Hugging Face Repo
                 </label>
                 <Input
@@ -656,7 +665,7 @@ ollama run ${(ollamaResult || candidate.channels.ollama).tag}`}
               </div>
 
               <div>
-                <label className="text-xs font-bold uppercase text-muted-foreground">
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Visibility
                 </label>
                 <select
@@ -670,7 +679,7 @@ ollama run ${(ollamaResult || candidate.channels.ollama).tag}`}
               </div>
             </div>
 
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-xs text-muted-foreground">
                 Global Ollama pull command once published: <code>ollama run hf.co/{hfRepo}</code>
               </span>
@@ -680,8 +689,8 @@ ollama run ${(ollamaResult || candidate.channels.ollama).tag}`}
             </div>
 
             {hfStaged && (
-              <div className="space-y-3 rounded-xl border-2 border-primary/40 bg-muted/25 p-4">
-                <div className="text-sm font-bold">
+              <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-4">
+                <div className="text-sm font-semibold">
                   Review / Edit <code>README.md</code> Model Card Before Publishing:
                 </div>
                 <textarea

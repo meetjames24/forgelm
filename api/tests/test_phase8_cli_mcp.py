@@ -55,16 +55,24 @@ def test_mcp_tools_end_to_end() -> None:
             compute_target="cloud-skypilot",
         )
     )
-    launched = json.loads(mcp_server.launch_job(recipe_id=cloud_rcp["recipe_id"]))
+    launched = None
     try:
+        launched = json.loads(mcp_server.launch_job(recipe_id=cloud_rcp["recipe_id"]))
         assert launched["status"] == "awaiting_confirm"
         assert launched["requires_explicit_user_approval"] is True
         assert launched["confirm_token"].startswith("confirm_")
     finally:
+        from lab.models import Recipe
+
         with session_scope() as s:
-            j_row = s.get(Job, launched["job_id"])
-            if j_row:
-                s.delete(j_row)
+            if launched and launched.get("job_id"):
+                j_row = s.get(Job, launched["job_id"])
+                if j_row:
+                    s.delete(j_row)
+                    s.flush()
+            r_row = s.get(Recipe, cloud_rcp["recipe_id"])
+            if r_row:
+                s.delete(r_row)
             s.commit()
 
     # 5. job_status on completed SFT job

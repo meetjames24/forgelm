@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useWorkflow } from "@/lib/workflow-context";
+import { formatDatasetDisplay, formatMetricName } from "@/lib/format";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -191,9 +192,9 @@ export default function DatasetsPage() {
       {/* HEADER + 3-WAY SEGMENTED SWITCHER */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight">2. Datasets</h1>
-          <p className="text-sm text-muted-foreground">
-            Every dataset is automatically split group-disjoint, scanned for PII, and checked against benchmark leaks.
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Datasets</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Group-disjoint train/validation splits, PII scans, and n-gram benchmark contamination checks run automatically.
           </p>
         </div>
 
@@ -201,9 +202,9 @@ export default function DatasetsPage() {
           <button
             type="button"
             onClick={() => setTab("mine")}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               tab === "mine"
-                ? "bg-primary text-primary-foreground"
+                ? "bg-primary text-primary-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -212,9 +213,9 @@ export default function DatasetsPage() {
           <button
             type="button"
             onClick={() => setTab("hf")}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               tab === "hf"
-                ? "bg-primary text-primary-foreground"
+                ? "bg-primary text-primary-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -223,9 +224,9 @@ export default function DatasetsPage() {
           <button
             type="button"
             onClick={() => setTab("upload")}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               tab === "upload"
-                ? "bg-primary text-primary-foreground"
+                ? "bg-primary text-primary-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -235,7 +236,7 @@ export default function DatasetsPage() {
       </div>
 
       {msg && (
-        <div className="rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 text-sm font-medium">
+        <div className="rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium shadow-sm">
           {msg}
         </div>
       )}
@@ -244,15 +245,14 @@ export default function DatasetsPage() {
       {tab === "mine" && (
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle>Imported Datasets Ready for Training</CardTitle>
+            <CardTitle>Validated Datasets Ready for Training</CardTitle>
             <CardDescription>
-              Click <strong>Inspect</strong> to preview rows or convert schema, or click{" "}
-              <strong>Use Dataset</strong> to configure training.
+              Inspect rows or convert schemas inline, or click <strong>Select</strong> to move to Step 3 (Train).
             </CardDescription>
           </CardHeader>
           <CardContent className="p-0">
             {datasets.length === 0 ? (
-              <div className="p-8 text-center space-y-3">
+              <div className="p-10 text-center space-y-3">
                 <p className="text-sm text-muted-foreground">No datasets imported yet.</p>
                 <Button onClick={() => setTab("hf")}>Browse Hugging Face Datasets →</Button>
               </div>
@@ -260,32 +260,43 @@ export default function DatasetsPage() {
               <div className="overflow-x-auto border-t border-border">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-border bg-muted/50 text-left text-xs font-bold uppercase text-muted-foreground">
+                    <tr className="border-b border-border bg-muted/40 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                       <th className="px-6 py-3">Dataset</th>
-                      <th className="px-4 py-3">Train / Val Split</th>
-                      <th className="px-4 py-3">Format</th>
-                      <th className="px-4 py-3">Data Hygiene</th>
+                      <th className="px-4 py-3">Train / Held-Out Split</th>
+                      <th className="px-4 py-3">Schema</th>
+                      <th className="px-4 py-3">Hygiene &amp; Eval Metric</th>
                       <th className="px-6 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {datasets.map((d) => {
-                      const vrep = JSON.parse(d.validation_report_json || "{}");
+                      let vrep: any = {};
+                      try {
+                        vrep = JSON.parse(d.validation_report_json || "{}");
+                      } catch {
+                        vrep = {};
+                      }
                       const spec = vrep.specializer;
                       const isSelected = selection.datasetId === d.id;
+                      const disp = formatDatasetDisplay(d);
+
                       return (
                         <tr
                           key={d.id}
-                          className={isSelected ? "bg-primary/10" : "hover:bg-muted/30"}
+                          className={
+                            isSelected
+                              ? "bg-muted/60"
+                              : "hover:bg-muted/30 transition-colors"
+                          }
                         >
                           <td className="px-6 py-3.5">
-                            <div className="font-bold text-foreground">{d.name}</div>
-                            <div className="text-xs text-muted-foreground">
-                              {d.source_ref || d.source_type}
+                            <div className="font-semibold text-foreground">{disp.title}</div>
+                            <div className="text-xs text-muted-foreground font-mono">
+                              {disp.source}
                             </div>
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs font-semibold">
-                            {d.train_rows} train / {d.val_rows} val
+                          <td className="px-4 py-3.5 font-mono text-xs font-semibold whitespace-nowrap">
+                            {d.train_rows} train · {d.val_rows} val
                           </td>
                           <td className="px-4 py-3.5">
                             <Badge variant="outline">{d.format}</Badge>
@@ -299,11 +310,11 @@ export default function DatasetsPage() {
                             ) : (
                               <div className="flex flex-wrap gap-1.5">
                                 <Badge variant="success">
-                                  <CheckCircle2 className="h-3 w-3 mr-1" /> Clean
+                                  <CheckCircle2 className="h-3 w-3 mr-1" /> Leak-Free
                                 </Badge>
                                 {spec?.recommended_metric && (
                                   <Badge variant="secondary">
-                                    {spec.recommended_metric}
+                                    {formatMetricName(spec.recommended_metric)}
                                   </Badge>
                                 )}
                               </div>
@@ -326,7 +337,7 @@ export default function DatasetsPage() {
                                   router.push("/recipes");
                                 }}
                               >
-                                Use <ArrowRight className="h-3.5 w-3.5" />
+                                Select <ArrowRight className="h-3.5 w-3.5" />
                               </Button>
                             </div>
                           </td>
@@ -338,13 +349,13 @@ export default function DatasetsPage() {
               </div>
             )}
 
-            {/* CLEAN SINGLE INSPECTOR DRAWER WHEN ONE DATASET IS CLICKED */}
+            {/* CLEAN INLINE INSPECTOR DRAWER */}
             {inspectedDs && (
-              <div className="border-t-2 border-primary/40 bg-muted/30 p-6 space-y-4">
+              <div className="border-t border-border bg-muted/35 p-6 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h4 className="font-bold text-base">
-                      Inspecting: {inspectedDs.dataset.name}
+                    <h4 className="font-semibold text-sm text-foreground">
+                      Previewing: {formatDatasetDisplay(inspectedDs.dataset).title}
                     </h4>
                     <p className="text-xs text-muted-foreground">
                       Duplicates removed: {inspectedDs.dataset.duplicate_count} · PII flagged:{" "}
@@ -353,7 +364,7 @@ export default function DatasetsPage() {
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-xs font-semibold text-muted-foreground mr-1">
-                      Convert format:
+                      Convert schema:
                     </span>
                     {["chatml", "alpaca", "preference", "grpo", "raw_text"].map((fmt) => (
                       <Button
@@ -432,7 +443,7 @@ export default function DatasetsPage() {
                   className={`rounded-lg border px-3 py-1 text-xs font-semibold transition-colors ${
                     category === c.id && !hfQuery
                       ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border bg-muted/30 text-foreground hover:bg-accent"
+                      : "border-border bg-muted/40 text-foreground hover:bg-accent"
                   }`}
                 >
                   {c.label}
@@ -443,13 +454,17 @@ export default function DatasetsPage() {
 
           <CardContent className="p-0">
             {hfPreview && (
-              <div className="border-t border-b border-primary/40 bg-muted/30 p-5 space-y-2">
+              <div className="border-t border-b border-border bg-muted/35 p-5 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-sm">
+                  <span className="font-semibold text-sm">
                     Preview: {hfPreview.repo_id} (split: {hfPreview.recommended_split})
                   </span>
                   <div className="flex gap-2">
-                    <Button size="sm" onClick={() => handleImportHf(hfPreview.repo_id)} disabled={busy}>
+                    <Button
+                      size="sm"
+                      onClick={() => handleImportHf(hfPreview.repo_id)}
+                      disabled={busy}
+                    >
                       Import {maxRows} Rows
                     </Button>
                     <Button size="sm" variant="outline" onClick={() => setHfPreview(null)}>
@@ -471,7 +486,7 @@ export default function DatasetsPage() {
                 >
                   <div className="min-w-0 max-w-xl">
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-sm">{item.id}</span>
+                      <span className="font-semibold text-sm">{item.id}</span>
                       <Badge variant="secondary">{item.recommended_for}</Badge>
                     </div>
                     {item.description && (
@@ -509,16 +524,18 @@ export default function DatasetsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <FolderUp className="h-4 w-4 text-primary" />
+              <FolderUp className="h-4 w-4" />
               Import Local Files or Folder (.jsonl, .csv, .txt, .md, .pdf)
             </CardTitle>
             <CardDescription>
-              ForgeLM extracts text from PDFs/Markdown/CSVs, removes duplicates, scans PII, and creates group-disjoint train/validation splits.
+              Extracts clean text from PDFs, Markdown, and CSVs, deduplicates records, flags PII, and builds group-disjoint splits.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
             <div className="space-y-1.5 max-w-md">
-              <label className="text-sm font-semibold">Dataset Name</label>
+              <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Dataset Name
+              </label>
               <Input
                 value={uploadName}
                 onChange={(e) => setUploadName(e.target.value)}
@@ -527,8 +544,8 @@ export default function DatasetsPage() {
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-2">
-                <div className="text-sm font-bold">Option A — Pick Files From Finder</div>
+              <div className="rounded-xl border border-border bg-muted/35 p-4 space-y-2">
+                <div className="text-sm font-semibold">Option A — Choose Files From Finder</div>
                 <input
                   type="file"
                   multiple
@@ -538,8 +555,8 @@ export default function DatasetsPage() {
                 />
               </div>
 
-              <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-2">
-                <div className="text-sm font-bold">Option B — Local Folder or File Path</div>
+              <div className="rounded-xl border border-border bg-muted/35 p-4 space-y-2">
+                <div className="text-sm font-semibold">Option B — Local Folder or File Path</div>
                 <div className="flex gap-2">
                   <Input
                     value={localPath}

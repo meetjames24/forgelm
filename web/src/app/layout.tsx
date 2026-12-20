@@ -3,6 +3,7 @@ import "./globals.css";
 import { Sidebar } from "@/components/sidebar";
 import { WorkflowProvider } from "@/lib/workflow-context";
 import { WorkflowHeader } from "@/components/workflow-header";
+import { ActivePipelineBar } from "@/components/active-pipeline-bar";
 
 export const metadata: Metadata = {
   title: "ForgeLM — Open-Source AI Model Foundry",
@@ -21,7 +22,8 @@ export default function RootLayout({
         <WorkflowProvider>
           <Sidebar />
           <main className="flex-1 overflow-y-auto">
-            <div className="mx-auto max-w-5xl px-6 py-7">
+            <div className="mx-auto max-w-5xl px-7 py-6">
+              <ActivePipelineBar />
               <WorkflowHeader />
               {children}
             </div>

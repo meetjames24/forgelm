@@ -24,12 +24,21 @@ def test_auto_engine_routing_and_recipe_versioning() -> None:
     assert select_auto_engine("sft", "lora", "cloud-skypilot", 4) == "llama-factory"
 
     r = create_recipe(name="Unit Test Recipe", recipe_type="sft", sub_method="lora", model_id="HuggingFaceTB/SmolLM2-135M")
-    assert r.version == 1
-    assert r.auto_engine == "mlx-tune"
+    try:
+        assert r.version == 1
+        assert r.auto_engine == "mlx-tune"
 
-    r2 = update_recipe_yaml(r.id, r.yaml_content.replace("max_steps: 30", "max_steps: 45"))
-    assert r2.version == 2
-    assert "max_steps: 45" in r2.yaml_content
+        r2 = update_recipe_yaml(r.id, r.yaml_content.replace("max_steps: 30", "max_steps: 45"))
+        assert r2.version == 2
+        assert "max_steps: 45" in r2.yaml_content
+    finally:
+        from lab.models import Recipe
+
+        with session_scope() as s:
+            r_row = s.get(Recipe, r.id)
+            if r_row:
+                s.delete(r_row)
+                s.commit()
 
 
 def test_contaminated_dataset_blocks_training(tmp_path: Path) -> None:

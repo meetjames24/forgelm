@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Activity, ChevronDown, ChevronUp, Play, Sliders } from "lucide-react";
+import { Activity, Check, ChevronDown, ChevronUp, Play, Sliders } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useWorkflow } from "@/lib/workflow-context";
+import { formatDatasetDisplay, formatModelDisplay, formatParams } from "@/lib/format";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,34 +18,34 @@ const GOAL_PRESETS = [
     recipeType: "sft",
     subMethod: "lora",
     title: "Instruction Fine-Tune (LoRA)",
-    desc: "Teach domain knowledge, Q&A, or strict formatting (fast & memory-efficient).",
+    desc: "Teach domain knowledge, Q&A, or structured formatting with fast adapter weights.",
   },
   {
     id: "pref_dpo",
     recipeType: "preference",
     subMethod: "dpo",
     title: "Preference Alignment (DPO)",
-    desc: "Tune tone, judgment, or refusal boundaries using chosen-vs-rejected pairs.",
+    desc: "Shape tone, judgment, or refusal behavior from chosen vs. rejected pairs.",
   },
   {
     id: "rl_grpo",
     recipeType: "grpo",
     subMethod: "grpo",
     title: "Reinforcement Learning (GRPO)",
-    desc: "Train verifiable math, code, or JSON accuracy with Python reward functions.",
+    desc: "Optimize verifiable math, code, or JSON accuracy with Python reward functions.",
   },
   {
     id: "merge_slerp",
     recipeType: "merge",
     subMethod: "slerp",
     title: "Weight Merge (SLERP)",
-    desc: "Blend two compatible checkpoints without GPU training steps.",
+    desc: "Blend two compatible checkpoints smoothly without running gradient steps.",
   },
 ];
 
 export default function RecipesPage() {
   const router = useRouter();
-  const { selection } = useWorkflow();
+  const { selection, setSelection } = useWorkflow();
 
   const [models, setModels] = useState<any[]>([]);
   const [datasets, setDatasets] = useState<any[]>([]);
@@ -72,12 +73,18 @@ export default function RecipesPage() {
       apiFetch("/api/datasets"),
       apiFetch("/api/recipes"),
     ]);
-    const pulled = mRes.items || [];
+    const pulled = (mRes.items || []).filter((m: any) => !/nvfp4/i.test(m.id));
     setModels(pulled);
     setDatasets(dRes);
     setRecipes(rRes);
     if (!modelId && pulled.length > 0) setModelId(pulled[0].id);
-    if (!datasetId && dRes.length > 0) setDatasetId(dRes[0].id);
+    if (!datasetId && dRes.length > 0) {
+      const preferred =
+        dRes.find((d: any) => /alpaca|ultrachat/i.test(d.name)) ||
+        dRes.find((d: any) => d.format === "chatml" || d.format === "alpaca") ||
+        dRes[0];
+      setDatasetId(preferred.id);
+    }
   };
 
   useEffect(() => {
@@ -92,6 +99,15 @@ export default function RecipesPage() {
       .catch(() => {});
   }, [recipeType, subMethod, computeTarget]);
 
+  const orderedDatasets = useMemo(() => {
+    return [...datasets].sort((a, b) => {
+      const aInst = a.format === "chatml" || a.format === "alpaca" ? 1 : 0;
+      const bInst = b.format === "chatml" || b.format === "alpaca" ? 1 : 0;
+      if (aInst !== bInst) return bInst - aInst;
+      return (b.train_rows || 0) - (a.train_rows || 0);
+    });
+  }, [datasets]);
+
   const selectGoal = (g: (typeof GOAL_PRESETS)[number]) => {
     setGoalId(g.id);
     setRecipeType(g.recipeType);
@@ -99,9 +115,9 @@ export default function RecipesPage() {
   };
 
   const buildPayload = () => {
-    const shortModel = (modelId || "model").split("/").pop();
+    const cleanModel = formatModelDisplay(modelId || "Model").title;
     return {
-      name: name.trim() || `${shortModel} ${recipeType.toUpperCase()} (${subMethod})`,
+      name: name.trim() || `${cleanModel} · ${recipeType.toUpperCase()} (${subMethod})`,
       recipe_type: recipeType,
       sub_method: subMethod,
       model_id: recipeType === "pretrain" ? null : modelId,
@@ -155,73 +171,144 @@ export default function RecipesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight">3. Train Model</h1>
-          <p className="text-sm text-muted-foreground">
-            Pick your base model, dataset, and goal—ForgeLM selects the optimal engine automatically.
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Train Model</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Choose a base model, dataset, and adaptation method—ForgeLM routes to the optimal training engine automatically.
           </p>
         </div>
 
         <Link href="/jobs">
           <Button variant="outline">
-            <Activity className="h-4 w-4 text-primary" /> Live &amp; Completed Runs
+            <Activity className="h-4 w-4" /> Training Monitor &amp; Logs
           </Button>
         </Link>
       </div>
 
       {msg && (
-        <div className="rounded-xl border border-red-600/40 bg-red-500/15 px-4 py-3 text-sm font-medium text-red-900 dark:text-red-200">
+        <div className="rounded-xl border border-rose-600/30 bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-900 dark:text-rose-200">
           {msg}
         </div>
       )}
 
-      {/* SINGLE FOCUSED TRAINING CARD */}
+      {/* FOCUSED TRAINING BUILDER */}
       <Card>
         <CardHeader className="pb-4">
-          <CardTitle>Configure Training Run</CardTitle>
+          <CardTitle>Training Configuration</CardTitle>
           <CardDescription>
-            Standard defaults work cleanly out of the box. Open Advanced Options below only if you want custom hyperparameters or raw YAML.
+            Sensible defaults are pre-configured for Apple Silicon unified memory. Expand Advanced Options for custom hyperparameters or raw YAML.
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="space-y-5">
-          <div className="grid gap-4 md:grid-cols-2">
+        <CardContent className="space-y-6">
+          <div className="grid gap-5 lg:grid-cols-2">
             {recipeType !== "pretrain" && (
-              <div className="space-y-1.5">
-                <label className="text-sm font-semibold">1. Base Model</label>
-                <select
-                  value={modelId}
-                  onChange={(e) => setModelId(e.target.value)}
-                  className="flex h-10 w-full rounded-lg border border-input bg-card px-3 text-sm font-medium"
-                >
-                  {models.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.id} ({m.params_b}B)
-                    </option>
-                  ))}
-                </select>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    1. Base Model
+                  </label>
+                  <Link href="/models" className="text-xs font-semibold text-foreground hover:underline">
+                    Browse Catalog
+                  </Link>
+                </div>
+                <div className="space-y-2">
+                  {models.map((m) => {
+                    const active = modelId === m.id;
+                    const disp = formatModelDisplay(m.id);
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => {
+                          setModelId(m.id);
+                          setSelection({ modelId: m.id });
+                        }}
+                        className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all ${
+                          active
+                            ? "border-primary bg-muted/60 ring-1 ring-primary"
+                            : "border-border bg-card hover:bg-muted/35"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-foreground truncate">
+                            {disp.title}
+                          </div>
+                          <div className="text-xs text-muted-foreground font-mono truncate">
+                            {m.id}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Badge variant="secondary">{formatParams(m.params_b)}</Badge>
+                          <Badge variant="outline">{disp.formatLabel}</Badge>
+                          {active && (
+                            <span className="ml-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                              <Check className="h-3 w-3" />
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
             {recipeType !== "merge" && (
-              <div className="space-y-1.5">
-                <label className="text-sm font-semibold">2. Training Dataset</label>
-                <select
-                  value={datasetId}
-                  onChange={(e) => setDatasetId(e.target.value)}
-                  className="flex h-10 w-full rounded-lg border border-input bg-card px-3 text-sm font-medium"
-                >
-                  {datasets.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name} ({d.train_rows} train / {d.val_rows} val · {d.format})
-                    </option>
-                  ))}
-                </select>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    2. Training Dataset
+                  </label>
+                  <Link href="/datasets" className="text-xs font-semibold text-foreground hover:underline">
+                    + Import Dataset
+                  </Link>
+                </div>
+                <div className="space-y-2 max-h-[215px] overflow-y-auto pr-0.5">
+                  {orderedDatasets.map((d) => {
+                    const active = datasetId === d.id;
+                    const disp = formatDatasetDisplay(d);
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => {
+                          setDatasetId(d.id);
+                          setSelection({ datasetId: d.id, datasetName: d.name });
+                        }}
+                        className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all ${
+                          active
+                            ? "border-primary bg-muted/60 ring-1 ring-primary"
+                            : "border-border bg-card hover:bg-muted/35"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-foreground truncate">
+                            {disp.title}
+                          </div>
+                          <div className="text-xs text-muted-foreground truncate">
+                            {d.train_rows} train / {d.val_rows} val rows
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Badge variant="outline">{d.format}</Badge>
+                          {active && (
+                            <span className="ml-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                              <Check className="h-3 w-3" />
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-semibold">3. Training Goal</label>
+            <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              3. Adaptation Method
+            </label>
             <div className="grid gap-3 sm:grid-cols-2">
               {GOAL_PRESETS.map((g) => {
                 const active = goalId === g.id;
@@ -232,12 +319,19 @@ export default function RecipesPage() {
                     onClick={() => selectGoal(g)}
                     className={`rounded-xl border p-4 text-left transition-all ${
                       active
-                        ? "border-2 border-primary bg-primary/10 shadow-sm"
-                        : "border-border bg-muted/25 hover:bg-muted/50"
+                        ? "border-primary bg-muted/50 ring-1 ring-primary"
+                        : "border-border bg-card hover:bg-muted/35"
                     }`}
                   >
-                    <div className="font-bold text-sm text-foreground">{g.title}</div>
-                    <p className="mt-1 text-xs text-muted-foreground">{g.desc}</p>
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-sm text-foreground">{g.title}</span>
+                      {active && (
+                        <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                          <Check className="h-3 w-3" />
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground leading-relaxed">{g.desc}</p>
                   </button>
                 );
               })}
@@ -245,21 +339,21 @@ export default function RecipesPage() {
           </div>
 
           {/* PROGRESSIVE DISCLOSURE FOR ADVANCED KNOBS & RAW YAML */}
-          <div className="rounded-xl border border-border bg-muted/25">
+          <div className="rounded-xl border border-border bg-muted/30">
             <button
               type="button"
               onClick={() => setShowAdvanced((v) => !v)}
-              className="flex w-full items-center justify-between px-4 py-3 text-sm font-semibold text-foreground"
+              className="flex w-full items-center justify-between px-4 py-3 text-xs font-semibold text-foreground"
             >
               <span className="flex items-center gap-2">
-                <Sliders className="h-4 w-4 text-muted-foreground" />
-                Advanced Options &amp; Raw YAML (Steps, Learning Rate, Cloud GPU, Pretrain/Distill)
+                <Sliders className="h-3.5 w-3.5 text-muted-foreground" />
+                Advanced Hyperparameters, Cloud GPU Target &amp; Versioned YAML
               </span>
               {showAdvanced ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             </button>
 
             {showAdvanced && (
-              <div className="space-y-4 border-t border-border p-4">
+              <div className="space-y-4 border-t border-border p-4 bg-card rounded-b-xl">
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <div className="space-y-1">
                     <label className="text-xs font-semibold">Recipe Type</label>
@@ -319,13 +413,13 @@ export default function RecipesPage() {
                       onChange={(e) => setComputeTarget(e.target.value)}
                       className="flex h-9 w-full rounded-lg border border-input bg-card px-2.5 text-sm"
                     >
-                      <option value="local-mlx">This Apple Silicon Mac ($0.00)</option>
+                      <option value="local-mlx">This Apple Silicon Mac (Free · Local Metal)</option>
                       <option value="cloud-skypilot">Cloud GPU via SkyPilot (Budget-Gated)</option>
                     </select>
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold">Custom Run Label (Optional)</label>
+                    <label className="text-xs font-semibold">Run Label (Optional)</label>
                     <Input
                       className="h-9"
                       value={name}
@@ -340,7 +434,7 @@ export default function RecipesPage() {
                     Generate Versioned YAML Preview
                   </Button>
                   {yamlPreview && (
-                    <pre className="max-h-56 overflow-auto rounded-lg border border-border bg-card p-3 font-mono text-xs text-foreground">
+                    <pre className="max-h-56 overflow-auto rounded-lg border border-border bg-muted/40 p-3 font-mono text-xs text-foreground">
                       {yamlPreview}
                     </pre>
                   )}
@@ -351,38 +445,45 @@ export default function RecipesPage() {
 
           {/* PRIMARY ACTION FOOTER */}
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
-            <div className="text-sm">
-              Selected Engine: <Badge variant="secondary">{autoEngine}</Badge>{" "}
-              <span className="text-muted-foreground ml-1">
-                ({computeTarget === "local-mlx" ? "Free on local Metal GPU" : "Requires budget confirmation"})
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span>Auto-Selected Engine:</span>
+              <Badge variant="secondary">{autoEngine}</Badge>
+              <span>·</span>
+              <span>
+                {computeTarget === "local-mlx"
+                  ? "Local Metal GPU ($0.00)"
+                  : "SkyPilot Cloud (Requires confirmation)"}
               </span>
             </div>
 
             <Button size="lg" onClick={handleSaveAndLaunch} disabled={busy}>
               <Play className="h-4 w-4" />
-              {busy ? "Launching..." : "Start Training"}
+              {busy ? "Launching..." : "Start Training Run"}
             </Button>
           </div>
         </CardContent>
       </Card>
 
-      {/* COMPACT SAVED RECIPES LIST (ONLY IF ANY EXIST, MAX 5) */}
+      {/* CLEAN SAVED RECIPES LIST */}
       {recipes.length > 0 && (
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm">Recent Saved Recipes</CardTitle>
+            <CardTitle>Saved Recipes ({recipes.length})</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             <div className="divide-y divide-border border-t border-border">
-              {recipes.slice(0, 5).map((r) => (
+              {recipes.slice(0, 6).map((r) => (
                 <div
                   key={r.id}
                   className="flex items-center justify-between px-6 py-3 text-sm hover:bg-muted/30"
                 >
-                  <div>
-                    <span className="font-semibold">{r.name}</span>
-                    <span className="ml-2 text-xs text-muted-foreground">
-                      v{r.version} · {r.recipe_type}/{r.sub_method} · {r.auto_engine}
+                  <div className="flex items-center gap-2.5">
+                    <span className="font-semibold text-foreground">{r.name}</span>
+                    <Badge variant="outline">
+                      {r.recipe_type}/{r.sub_method}
+                    </Badge>
+                    <span className="text-xs text-muted-foreground">
+                      v{r.version} · {r.auto_engine}
                     </span>
                   </div>
                   <Button

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { PackageOpen, Sparkles, Swords, Trophy } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useWorkflow } from "@/lib/workflow-context";
+import { formatModelDisplay } from "@/lib/format";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -115,7 +116,7 @@ export default function ArenaPage() {
                 Step 1 — Pick Two Models &amp; Send a Test Prompt
               </CardTitle>
               <CardDescription>
-                LAB randomizes Left vs. Right on every question so you judge purely on answer quality
+                ForgeLM randomizes Left vs. Right on every question so you judge purely on answer quality
               </CardDescription>
             </div>
             <Button
@@ -136,11 +137,14 @@ export default function ArenaPage() {
                 onChange={(e) => setVerA(e.target.value)}
                 className="mt-1 flex h-9 w-full rounded-md border border-input bg-background px-3"
               >
-                {versions.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name} ({v.stage}/{v.quant_format})
-                  </option>
-                ))}
+                {versions.map((v) => {
+                  const disp = formatModelDisplay(v.name, { stage: v.stage, quantFormat: v.quant_format });
+                  return (
+                    <option key={v.id} value={v.id}>
+                      {disp.title} ({disp.formatLabel})
+                    </option>
+                  );
+                })}
               </select>
             </div>
             <div>
@@ -150,11 +154,14 @@ export default function ArenaPage() {
                 onChange={(e) => setVerB(e.target.value)}
                 className="mt-1 flex h-9 w-full rounded-md border border-input bg-background px-3"
               >
-                {versions.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name} ({v.stage}/{v.quant_format})
-                  </option>
-                ))}
+                {versions.map((v) => {
+                  const disp = formatModelDisplay(v.name, { stage: v.stage, quantFormat: v.quant_format });
+                  return (
+                    <option key={v.id} value={v.id}>
+                      {disp.title} ({disp.formatLabel})
+                    </option>
+                  );
+                })}
               </select>
             </div>
           </div>

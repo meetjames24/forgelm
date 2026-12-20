@@ -45,6 +45,9 @@ def test_8b_qlora_dry_run_and_skypilot_sdk_validation() -> None:
 
 def test_hard_monthly_budget_cap_and_explicit_confirm_gate() -> None:
     orig_budget = float(get_app_setting("monthly_budget_usd", 25.0))
+    cloud_rcp = None
+    staged = None
+    smoke = None
     try:
         with session_scope() as session:
             ds = session.exec(select(Dataset)).first()
@@ -82,14 +85,19 @@ def test_hard_monthly_budget_cap_and_explicit_confirm_gate() -> None:
         # 4. Without cloud credentials configured, confirm gate refuses paid execution cleanly
         with pytest.raises(PermissionError):
             confirm_and_enqueue_cloud_job(smoke["job_id"], confirm_token="wrong_token")
-
-        # Clean up staged unit-test awaiting_confirm jobs so UI banner stays clean
-        from lab.models import Job
-        with session_scope() as s:
-            for jid in (staged.id, smoke["job_id"]):
-                j_row = s.get(Job, jid)
-                if j_row:
-                    s.delete(j_row)
-            s.commit()
     finally:
+        from lab.models import Job, Recipe
+
+        with session_scope() as s:
+            for jid in (staged.id if staged else None, smoke["job_id"] if smoke else None):
+                if jid:
+                    j_row = s.get(Job, jid)
+                    if j_row:
+                        s.delete(j_row)
+            s.flush()
+            if cloud_rcp:
+                r_row = s.get(Recipe, cloud_rcp.id)
+                if r_row:
+                    s.delete(r_row)
+            s.commit()
         set_app_setting("monthly_budget_usd", orig_budget)
