@@ -1,0 +1,10 @@
+[project]
+name = "lab-engine-cloud"
+version = "0.1.0"
+description = "Isolated SkyPilot cloud GPU orchestration venv (Apache-2.0)"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "skypilot[runpod,lambda]>=0.7.0",
+    "pyyaml>=6.0.2",
+]

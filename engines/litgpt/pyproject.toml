@@ -1,0 +1,14 @@
+[project]
+name = "lab-engine-litgpt"
+version = "0.1.0"
+description = "Isolated LitGPT pretraining & fine-tuning engine venv"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "litgpt>=0.5.0",
+    "requests>=2.31.0",
+    "transformers>=4.46.0",
+    "datasets>=3.1.0",
+    "sentencepiece>=0.2.0",
+    "pyyaml>=6.0.2",
+]

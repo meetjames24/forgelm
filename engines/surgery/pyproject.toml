@@ -1,0 +1,13 @@
+[project]
+name = "lab-engine-surgery"
+version = "0.1.0"
+description = "Isolated model merging & weight surgery engine venv"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "mergekit>=0.1.0",
+    "safetensors>=0.4.5",
+    "torch>=2.4.0",
+    "transformers>=4.46.0",
+    "pyyaml>=6.0.2",
+]

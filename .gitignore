@@ -1,0 +1,65 @@
+# Secrets & credentials (NEVER commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.credentials
+.sky/
+
+# Python & per-engine virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+.venv-*/
+.tools-venv/
+.runtime/
+venvs/
+engines/*/.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Node / Next.js
+node_modules/
+web/.next/
+web/out/
+*.tsbuildinfo
+npm-debug.log*
+pnpm-debug.log*
+
+# Local runtime state, databases, MLflow, Redis
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+/mlruns/
+/mlartifacts/
+/redis-data/
+/logs/
+*.log
+/pids/
+*.pid
+
+# Weights, datasets, checkpoints, exports (large artifacts)
+/models/
+/datasets/
+/checkpoints/
+/exports/
+/artifacts/
+/cache/
+
+# Optional isolated AGPL plugins (off by default, never bundled in core)
+plugins/agpl/
+
+# macOS / Editor
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.idea/
+.vscode/*
+!.vscode/extensions.json
