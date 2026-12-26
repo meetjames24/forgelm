@@ -577,7 +577,7 @@ export default function ExportsPage() {
                   </Button>
                   {(ollamaResult || candidate.channels?.ollama) && (
                     <pre className="overflow-x-auto rounded-lg border border-border bg-muted/50 p-3 font-mono text-xs text-foreground">
-{`ollama create ${(ollamaResult || candidate.channels.ollama).tag} -f "${(ollamaResult || candidate.channels.ollama).modelfile}"
+{`ollama create ${(ollamaResult || candidate.channels.ollama).tag} -f "${String((ollamaResult || candidate.channels.ollama).modelfile || "").replace(/^.*\/exports\//, "./exports/")}"
 ollama run ${(ollamaResult || candidate.channels.ollama).tag}`}
                     </pre>
                   )}

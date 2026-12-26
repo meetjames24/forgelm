@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 580" fill="none">
+  <defs>
+    <linearGradient id="distBg" x1="0" y1="0" x2="1440" y2="580" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0C0D12"/>
+      <stop offset="100%" stop-color="#12141C"/>
+    </linearGradient>
+    <linearGradient id="dStage1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0.04"/>
+    </linearGradient>
+    <linearGradient id="dStage2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.04"/>
+    </linearGradient>
+    <linearGradient id="dStage3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#A855F7" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#A855F7" stop-opacity="0.04"/>
+    </linearGradient>
+    <linearGradient id="dStage4" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0.04"/>
+    </linearGradient>
+    <marker id="arr1" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M1,1 L9,5 L1,9 Z" fill="#38BDF8"/>
+    </marker>
+    <marker id="arr2" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M1,1 L9,5 L1,9 Z" fill="#C084FC"/>
+    </marker>
+    <marker id="arr3" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M1,1 L9,5 L1,9 Z" fill="#FBBF24"/>
+    </marker>
+  </defs>
+
+  <rect width="1440" height="580" rx="20" fill="url(#distBg)" stroke="#262936" stroke-width="2"/>
+
+  <!-- Header -->
+  <text x="48" y="54" fill="#FAFAFA" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif" font-size="24" font-weight="800" letter-spacing="-0.4">
+    How ForgeLM Compilation &amp; Multi-Channel Distribution Works
+  </text>
+  <text x="48" y="80" fill="#9CA3AF" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif" font-size="14" font-weight="500">
+    Compile once from 16-bit Safetensors into quantized GGUF &amp; Apple MLX artifacts, verify accuracy retention, and deploy locally or globally.
+  </text>
+  <rect x="1146" y="34" width="246" height="32" rx="16" fill="#A855F7" fill-opacity="0.16" stroke="#A855F7" stroke-opacity="0.45"/>
+  <text x="1269" y="55" text-anchor="middle" fill="#E9D5FF" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">
+    4-STAGE RELEASE PIPELINE
+  </text>
+
+  <!-- ==================== STAGE 1: PRE-FLIGHT QUALITY GATE ==================== -->
+  <rect x="44" y="112" width="280" height="424" rx="16" fill="url(#dStage1)" stroke="#10B981" stroke-opacity="0.45" stroke-width="1.5"/>
+  <rect x="64" y="130" width="84" height="24" rx="6" fill="#10B981" fill-opacity="0.24"/>
+  <text x="106" y="146" text-anchor="middle" fill="#6EE7B7" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" font-weight="700">STEP 01</text>
+  <text x="64" y="180" fill="#FFFFFF" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="700">Quality Gate</text>
+
+  <rect x="64" y="204" width="240" height="142" rx="12" fill="#161822" stroke="#313548"/>
+  <text x="80" y="230" fill="#6EE7B7" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="700">Trained Source Checkpoint</text>
+  <text x="80" y="254" fill="#D1D5DB" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12">model.safetensors (BF16)</text>
+  <text x="80" y="278" fill="#D1D5DB" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">✓ LoRA adapters fused cleanly</text>
+  <text x="80" y="298" fill="#D1D5DB" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">✓ Tokenizer &amp; Chat Template</text>
+  <text x="80" y="318" fill="#D1D5DB" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">✓ Commercial License Check</text>
+
+  <rect x="64" y="362" width="240" height="150" rx="12" fill="#161822" stroke="#10B981" stroke-opacity="0.5"/>
+  <text x="80" y="388" fill="#6EE7B7" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="700">Readiness Verification</text>
+  <text x="80" y="412" fill="#D1D5DB" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">• Saved Scorecard Attached</text>
+  <text x="80" y="432" fill="#D1D5DB" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">• Parent Regression ≤ 2.0 pts</text>
+  <text x="80" y="452" fill="#D1D5DB" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">• Auditor Receipt Certified</text>
+  <text x="80" y="484" fill="#6EE7B7" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" font-weight="700">STATUS: READY TO COMPILE</text>
+
+  <line x1="324" y1="324" x2="362" y2="324" stroke="#38BDF8" stroke-width="2.5" marker-end="url(#arr1)"/>
+
+  <!-- ==================== STAGE 2: MULTI-FORMAT COMPILER MATRIX ==================== -->
+  <rect x="366" y="112" width="328" height="424" rx="16" fill="url(#dStage2)" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.5"/>
+  <rect x="386" y="130" width="84" height="24" rx="6" fill="#38BDF8" fill-opacity="0.24"/>
+  <text x="428" y="146" text-anchor="middle" fill="#7DD3FC" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" font-weight="700">STEP 02</text>
+  <text x="386" y="180" fill="#FFFFFF" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="700">Multi-Format Build Matrix</text>
+
+  <rect x="386" y="204" width="288" height="106" rx="12" fill="#161822" stroke="#313548"/>
+  <text x="402" y="228" fill="#7DD3FC" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13" font-weight="700">llama.cpp GGUF Compiler</text>
+  <text x="402" y="252" fill="#D1D5DB" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">• gguf-Q4_K_M (Desktop Standard)</text>
+  <text x="402" y="272" fill="#D1D5DB" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">• gguf-Q5_K_M (Code/Math Precision)</text>
+  <text x="402" y="292" fill="#D1D5DB" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">• gguf-Q8_0 (Near-Lossless 8-bit)</text>
+
+  <rect x="386" y="322" width="288" height="90" rx="12" fill="#161822" stroke="#313548"/>
+  <text x="402" y="346" fill="#7DD3FC" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13" font-weight="700">mlx-lm Apple Metal Compiler</text>
+  <text x="402" y="370" fill="#D1D5DB" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">• mlx-4bit (160+ tok/s on M-Series)</text>
+  <text x="402" y="390" fill="#D1D5DB" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">• mlx-8bit (High-Precision Metal)</text>
+
+  <rect x="386" y="424" width="288" height="88" rx="12" fill="#161822" stroke="#38BDF8" stroke-opacity="0.5"/>
+  <text x="402" y="448" fill="#BAE6FD" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="700">Auto Quantization Retention Audit</text>
+  <text x="402" y="470" fill="#D1D5DB" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">Re-scores every quant automatically:</text>
+  <text x="402" y="492" fill="#6EE7B7" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" font-weight="600">Retention % + tok/s + Peak RAM</text>
+
+  <line x1="694" y1="324" x2="732" y2="324" stroke="#C084FC" stroke-width="2.5" marker-end="url(#arr2)"/>
+
+  <!-- ==================== STAGE 3: CERTIFIED RELEASE BUNDLE ==================== -->
+  <rect x="736" y="112" width="310" height="424" rx="16" fill="url(#dStage3)" stroke="#A855F7" stroke-opacity="0.45" stroke-width="1.5"/>
+  <rect x="756" y="130" width="84" height="24" rx="6" fill="#A855F7" fill-opacity="0.24"/>
+  <text x="798" y="146" text-anchor="middle" fill="#E9D5FF" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" font-weight="700">STEP 03</text>
+  <text x="756" y="180" fill="#FFFFFF" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="700">Certified Release Bundle</text>
+
+  <rect x="756" y="204" width="270" height="308" rx="12" fill="#161822" stroke="#A855F7" stroke-opacity="0.5"/>
+  <text x="772" y="230" fill="#E9D5FF" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700">exports/releases/&lt;slug&gt;/</text>
+
+  <rect x="772" y="248" width="238" height="52" rx="8" fill="#1E202E"/>
+  <text x="786" y="268" fill="#FAFAFA" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700">README.md (Model Card)</text>
+  <text x="786" y="286" fill="#9CA3AF" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11">Lineage + Benchmarks + YAML Tags</text>
+
+  <rect x="772" y="310" width="238" height="52" rx="8" fill="#1E202E"/>
+  <text x="786" y="330" fill="#FAFAFA" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700">SHA256SUMS.txt</text>
+  <text x="786" y="348" fill="#9CA3AF" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11">Cryptographic artifact checksums</text>
+
+  <rect x="772" y="372" width="238" height="52" rx="8" fill="#1E202E"/>
+  <text x="786" y="392" fill="#FAFAFA" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700">Modelfile</text>
+  <text x="786" y="410" fill="#9CA3AF" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11">Chat template &amp; stop-token config</text>
+
+  <rect x="772" y="434" width="238" height="56" rx="8" fill="#1E202E"/>
+  <text x="786" y="454" fill="#FAFAFA" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700">docker-compose.vllm.yml</text>
+  <text x="786" y="472" fill="#9CA3AF" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11">1-command GPU production server</text>
+
+  <line x1="1046" y1="324" x2="1084" y2="324" stroke="#FBBF24" stroke-width="2.5" marker-end="url(#arr3)"/>
+
+  <!-- ==================== STAGE 4: 4 DISTRIBUTION CHANNELS ==================== -->
+  <rect x="1088" y="112" width="308" height="424" rx="16" fill="url(#dStage4)" stroke="#F59E0B" stroke-opacity="0.45" stroke-width="1.5"/>
+  <rect x="1108" y="130" width="84" height="24" rx="6" fill="#F59E0B" fill-opacity="0.24"/>
+  <text x="1150" y="146" text-anchor="middle" fill="#FDE68A" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" font-weight="700">STEP 04</text>
+  <text x="1108" y="180" fill="#FFFFFF" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="700">Deploy &amp; Publish</text>
+
+  <!-- Channel 1 -->
+  <rect x="1108" y="202" width="268" height="72" rx="10" fill="#161822" stroke="#313548"/>
+  <text x="1124" y="226" fill="#FCD34D" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="700">LM Studio (:1234)</text>
+  <text x="1124" y="246" fill="#D1D5DB" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11">Zero-copy ~/.lmstudio hardlink +</text>
+  <text x="1124" y="262" fill="#9CA3AF" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11">live `lms load` &amp; Discover tags</text>
+
+  <!-- Channel 2 -->
+  <rect x="1108" y="284" width="268" height="72" rx="10" fill="#161822" stroke="#313548"/>
+  <text x="1124" y="308" fill="#FCD34D" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="700">Ollama Local &amp; Global Pull</text>
+  <text x="1124" y="328" fill="#D1D5DB" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11">ollama create &lt;slug&gt;</text>
+  <text x="1124" y="344" fill="#6EE7B7" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11">ollama run hf.co/you/model-GGUF</text>
+
+  <!-- Channel 3 -->
+  <rect x="1108" y="366" width="268" height="72" rx="10" fill="#161822" stroke="#313548"/>
+  <text x="1124" y="390" fill="#FCD34D" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="700">Hugging Face Hub</text>
+  <text x="1124" y="410" fill="#D1D5DB" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11">Approval-gated Private/Public push</text>
+  <text x="1124" y="426" fill="#9CA3AF" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11">library_name: gguf | mlx</text>
+
+  <!-- Channel 4 -->
+  <rect x="1108" y="448" width="268" height="68" rx="10" fill="#161822" stroke="#313548"/>
+  <text x="1124" y="472" fill="#FCD34D" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="700">OpenAI /v1 API &amp; vLLM</text>
+  <text x="1124" y="492" fill="#D1D5DB" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11">POST /v1/chat/completions</text>
+</svg>

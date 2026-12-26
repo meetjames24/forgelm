@@ -1,27 +1,57 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
   <defs>
-    <linearGradient id="forgeBg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0F172A"/>
-      <stop offset="100%" stop-color="#09090B"/>
+    <linearGradient id="bgGrad" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#18181F"/>
+      <stop offset="100%" stop-color="#0B0B0F"/>
     </linearGradient>
-    <linearGradient id="forgeAccent" x1="10" y1="14" x2="54" y2="50" gradientUnits="userSpaceOnUse">
+    <linearGradient id="anvilTop" x1="30" y1="60" x2="98" y2="78" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3F3F4E"/>
+      <stop offset="100%" stop-color="#252530"/>
+    </linearGradient>
+    <linearGradient id="anvilSide" x1="34" y1="70" x2="94" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#272732"/>
+      <stop offset="100%" stop-color="#14141B"/>
+    </linearGradient>
+    <linearGradient id="crystalEdge" x1="38" y1="24" x2="92" y2="68" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#34D399"/>
       <stop offset="55%" stop-color="#10B981"/>
       <stop offset="100%" stop-color="#38BDF8"/>
     </linearGradient>
-    <linearGradient id="forgeSpark" x1="16" y1="12" x2="48" y2="28" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FBBF24"/>
-      <stop offset="100%" stop-color="#F59E0B"/>
-    </linearGradient>
+    <radialGradient id="crystalGlow" cx="64" cy="46" r="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#forgeBg)" stroke="#1E293B" stroke-width="2"/>
-  <!-- Anvil Top Horn & Neural Forge Table -->
-  <path d="M12 24H46L53 28.5L45 33H24L20 39H42L45 47H17L20 39L18 31H14L12 24Z" fill="url(#forgeAccent)"/>
-  <!-- Precision Tensor Nodes & Spark -->
-  <circle cx="22" cy="16" r="2.6" fill="url(#forgeSpark)"/>
-  <circle cx="33" cy="14" r="2.2" fill="#38BDF8"/>
-  <circle cx="43" cy="17" r="2.4" fill="#34D399"/>
-  <path d="M22 16L27 24M33 14L32 24M43 17L38 24" stroke="#34D399" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.75"/>
-  <!-- Base Pedestal -->
-  <rect x="15" y="49" width="32" height="3.5" rx="1.75" fill="#38BDF8" fill-opacity="0.85"/>
+
+  <!-- App Icon Squircle -->
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bgGrad)" stroke="#2E2E3A" stroke-width="2.5"/>
+  <circle cx="64" cy="48" r="34" fill="url(#crystalGlow)"/>
+
+  <!-- Isometric Anvil Base -->
+  <path d="M40 96L50 88H80L92 96L82 104H50L40 96Z" fill="#1B1B24" stroke="#3A3A48" stroke-width="1.6" stroke-linejoin="round"/>
+  <!-- Anvil Waist -->
+  <path d="M51 74H79L75 91H55L51 74Z" fill="url(#anvilSide)" stroke="#383846" stroke-width="1.5" stroke-linejoin="round"/>
+  <!-- Anvil Horn & Table -->
+  <path d="M22 69L42 61L98 61L105 67L88 76H42L22 69Z" fill="url(#anvilTop)" stroke="#4C4C5E" stroke-width="1.7" stroke-linejoin="round"/>
+  <path d="M22 69L42 76V81L22 69Z" fill="#1F1F29"/>
+
+  <!-- Glowing Neural Crystal Lattice -->
+  <polygon points="64,22 88,35 84,58 64,68 44,58 40,35" fill="#10B981" fill-opacity="0.11" stroke="url(#crystalEdge)" stroke-width="2.2" stroke-linejoin="round"/>
+  <line x1="64" y1="22" x2="64" y2="68" stroke="url(#crystalEdge)" stroke-width="1.5" stroke-opacity="0.8"/>
+  <line x1="40" y1="35" x2="84" y2="58" stroke="url(#crystalEdge)" stroke-width="1.4" stroke-opacity="0.75"/>
+  <line x1="88" y1="35" x2="44" y2="58" stroke="url(#crystalEdge)" stroke-width="1.4" stroke-opacity="0.75"/>
+  <line x1="40" y1="35" x2="88" y2="35" stroke="#34D399" stroke-width="1.2" stroke-opacity="0.55"/>
+
+  <!-- Neural Nodes -->
+  <circle cx="64" cy="22" r="3.4" fill="#34D399"/>
+  <circle cx="88" cy="35" r="3.2" fill="#38BDF8"/>
+  <circle cx="84" cy="58" r="3.0" fill="#38BDF8"/>
+  <circle cx="64" cy="68" r="3.4" fill="#34D399"/>
+  <circle cx="44" cy="58" r="3.0" fill="#34D399"/>
+  <circle cx="40" cy="35" r="3.2" fill="#10B981"/>
+  <circle cx="64" cy="46" r="3.6" fill="#A7F3D0"/>
+
+  <!-- Forge Sparks -->
+  <path d="M84 19C87 15 91 13 95 12" stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M90 25C94 22 98 21 103 21" stroke="#FBBF24" stroke-width="1.9" stroke-linecap="round"/>
 </svg>
